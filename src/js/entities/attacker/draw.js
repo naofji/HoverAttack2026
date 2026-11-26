@@ -25,9 +25,10 @@ export const AttackerDraw = {
         const type = cfg.name;
         const ghost = !!this._ghostPass;
         const hasGrad = typeof ctx.createLinearGradient === 'function';
-        const hi = lerpColor(cfg.bodyColor, '#FFFFFF', 0.36);
-        const lo = lerpColor(cfg.bodyColor, '#0A1020', 0.52);
-        const headHi = lerpColor(cfg.headColor, '#FFFFFF', 0.30);
+        const hasArc = typeof ctx.arc === 'function';
+        const hi = lerpColor(cfg.bodyColor, '#FFFFFF', 0.34);
+        const lo = lerpColor(cfg.bodyColor, '#0A1014', 0.56);
+        const headHi = lerpColor(cfg.headColor, '#FFFFFF', 0.28);
 
         ctx.save();
 
@@ -42,9 +43,9 @@ export const AttackerDraw = {
         const crouchOffset = bodyDrop(this);
         ctx.translate(0, crouchOffset);
 
-        // --- Design by Type（1: 破片パーツ整合用のベースfillRect / 2: 2026年版多面体メカ造形） ---
+        // --- Design by Type（1: 破片パーツ整合用のベースfillRect / 2: 2026年版ボトムズATミリタリー造形） ---
         if (type === 'heavy') {
-            // BULKY / ARMORED JUGGERNAUT（重装甲ジャガーノート）
+            // HEAVY-CLASS AT（スタンディングトータス／ファッティー風 重装甲AT）
             ctx.fillStyle = cfg.backpackColor;
             ctx.fillRect(3, 2, 6, 4);
             ctx.fillStyle = cfg.bodyColor;
@@ -60,15 +61,13 @@ export const AttackerDraw = {
             ctx.fillRect(18, 8, 3, 4);
 
             if (!ghost) {
-                // バックパック重ブースター
-                ctx.fillStyle = '#1B2D1E';
-                ctx.beginPath();
-                ctx.moveTo(0.5, 4); ctx.lineTo(4.5, 3);
-                ctx.lineTo(4.5, 14.5); ctx.lineTo(1, 14.5);
-                ctx.closePath();
-                ctx.fill();
+                // 背部大型ミッションパック（角型重スラスター）
+                ctx.fillStyle = lerpColor(cfg.backpackColor, '#0A120A', 0.35);
+                ctx.fillRect(0.5, 3.5, 4.2, 11.2);
+                ctx.fillStyle = '#94A894';
+                ctx.fillRect(1.0, 4.0, 3.2, 1.0);
 
-                // 面取り重装甲チェスト
+                // 寸胴・重装甲ハッチ胴体（リベット＋前面増加装甲）
                 if (hasGrad) {
                     const g = ctx.createLinearGradient(3.5, 3.5, 16.5, 17);
                     g.addColorStop(0, hi); g.addColorStop(0.5, cfg.bodyColor); g.addColorStop(1, lo);
@@ -77,55 +76,71 @@ export const AttackerDraw = {
                     ctx.fillStyle = cfg.bodyColor;
                 }
                 ctx.beginPath();
-                ctx.moveTo(3.5, 4.5); ctx.lineTo(14.5, 3.5);
-                ctx.lineTo(17.2, 7.2); ctx.lineTo(16.0, 16.5);
-                ctx.lineTo(4.0, 16.5); ctx.lineTo(3.0, 9);
+                ctx.moveTo(3.5, 4.0); ctx.lineTo(15.2, 4.0);
+                ctx.lineTo(16.8, 6.8); ctx.lineTo(16.0, 16.6);
+                ctx.lineTo(3.8, 16.6);
                 ctx.closePath();
                 ctx.fill();
+                // 前面ハッチ＆排熱スリット
+                ctx.fillStyle = lerpColor(cfg.bodyColor, '#0A140C', 0.48);
+                ctx.fillRect(9.5, 5.5, 6.0, 5.4);
+                ctx.fillStyle = '#D8E8D8';
+                ctx.fillRect(4.2, 4.2, 10.6, 0.9);
+                ctx.fillStyle = '#222C24';
+                ctx.fillRect(4.5, 13.6, 11.0, 3.0);
 
-                // 大型多面体ショルダーシールド＋警戒ストライプ
-                ctx.fillStyle = lerpColor(cfg.backpackColor, '#FFFFFF', 0.18);
-                ctx.beginPath();
-                ctx.moveTo(2, 2.5); ctx.lineTo(9.5, 0.5);
-                ctx.lineTo(11, 5.5); ctx.lineTo(3, 6.8);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#E8B828';
-                ctx.fillRect(3.5, 4.4, 5.5, 1.3);
+                // 大型リベット付き角丸ヘビィショルダーアーマー
+                if (hasArc) {
+                    ctx.fillStyle = lerpColor(cfg.backpackColor, '#FFFFFF', 0.22);
+                    ctx.beginPath();
+                    ctx.arc(7.2, 4.5, 4.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#182418';
+                    ctx.lineWidth = 0.9;
+                    ctx.stroke();
+                    ctx.fillStyle = '#E0B422';
+                    ctx.fillRect(4.6, 4.4, 5.0, 1.4);
+                }
 
-                // 重装甲ヘルメット＆防護ガード＋発光スリットバイザー
-                ctx.fillStyle = headHi;
-                ctx.beginPath();
-                ctx.moveTo(5.5, -0.5); ctx.lineTo(13.5, -1.6);
-                ctx.lineTo(15.6, 1.0); ctx.lineTo(14.8, 5.2);
-                ctx.lineTo(5.8, 5.2);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#101812';
-                ctx.fillRect(9.8, 0.8, 5.0, 2.4);
+                // 低プロファイル重装甲カメラドーム＋スライド式メインアイ（トータス風）
+                if (hasArc) {
+                    ctx.fillStyle = headHi;
+                    ctx.beginPath();
+                    ctx.arc(10.2, 2.2, 4.4, Math.PI, 0);
+                    ctx.lineTo(14.8, 4.8);
+                    ctx.lineTo(5.6, 4.8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                // 開閉装甲スリット＆大型イエローレンズ
+                ctx.fillStyle = '#141C14';
+                ctx.fillRect(9.6, 0.5, 5.4, 2.8);
                 ctx.save();
                 ctx.shadowColor = cfg.visorColor;
                 ctx.shadowBlur = 6;
                 ctx.fillStyle = cfg.visorColor;
-                ctx.fillRect(10.3, 1.3, 4.0, 1.3);
+                if (hasArc) {
+                    ctx.beginPath();
+                    ctx.arc(13.0, 1.9, 1.35, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(10.5, 1.1, 3.8, 1.5);
+                }
                 ctx.restore();
 
-                // ヘビーガトリング／大型キャノン
-                ctx.fillStyle = '#3A4652';
-                ctx.beginPath();
-                ctx.moveTo(13, 7.2); ctx.lineTo(20.5, 7.2);
-                ctx.lineTo(22.2, 8.4); ctx.lineTo(22.2, 11.6);
-                ctx.lineTo(20.5, 12.6); ctx.lineTo(13, 12.6);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#B8C8D8';
-                ctx.fillRect(14, 8.2, 7.2, 1.1);
-                ctx.fillStyle = '#1F262E';
-                ctx.fillRect(14, 10.2, 7.2, 1.1);
+                // 無骨な重バズーカ／ハンディキャノン
+                ctx.fillStyle = '#3B4240';
+                ctx.fillRect(13.0, 7.2, 8.8, 5.2);
+                ctx.fillStyle = '#232826';
+                ctx.fillRect(19.6, 6.6, 2.8, 6.4);
+                ctx.fillStyle = '#B8C4BC';
+                ctx.fillRect(14.0, 7.9, 6.6, 1.0);
+                ctx.fillStyle = '#1C2220';
+                ctx.fillRect(14.0, 10.2, 6.6, 1.1);
             }
         }
         else if (type === 'rival') {
-            // SLEEK / HIGH-MOBILITY ACE FRAME（紅の高速カスタム機）
+            // ACE CUSTOM AT（ブルティッシュドッグ／レッドショルダー風 紅のカスタムAT）
             ctx.fillStyle = cfg.bodyColor;
             ctx.fillRect(6, 4, 8, 12);
             ctx.fillStyle = cfg.headColor;
@@ -144,77 +159,101 @@ export const AttackerDraw = {
             ctx.fillRect(1, 6, 5, 5);
             ctx.fillRect(5, 4, -3, 9);
 
-            // スラスターウイング＆鋭利エアロシルエット（残像でも映える）
-            ctx.fillStyle = ghost ? cfg.backpackColor : lerpColor(cfg.backpackColor, '#180408', 0.25);
+            // 高機動ラウンドムーバーパック（残像でも無骨なATシルエットが出る）
+            ctx.fillStyle = ghost ? cfg.backpackColor : lerpColor(cfg.backpackColor, '#180608', 0.30);
             ctx.beginPath();
-            ctx.moveTo(4, 5); ctx.lineTo(-4.5, -1.5);
-            ctx.lineTo(-2.5, 5.5); ctx.lineTo(3, 12);
+            ctx.moveTo(0.2, 4.2); ctx.lineTo(5.6, 4.2);
+            ctx.lineTo(5.6, 13.5); ctx.lineTo(0.2, 13.5);
             ctx.closePath();
             ctx.fill();
 
             if (!ghost) {
-                // エアロ胸甲（流線型）
+                // 紅のミリタリー・コックピット胴体
                 if (hasGrad) {
-                    const g = ctx.createLinearGradient(5, 3, 15, 16);
-                    g.addColorStop(0, '#FF6B78'); g.addColorStop(0.5, cfg.bodyColor); g.addColorStop(1, '#4A0A12');
+                    const g = ctx.createLinearGradient(5, 3.5, 15, 16);
+                    g.addColorStop(0, '#F0646E'); g.addColorStop(0.5, cfg.bodyColor); g.addColorStop(1, '#4C0D12');
                     ctx.fillStyle = g;
                 } else {
                     ctx.fillStyle = cfg.bodyColor;
                 }
                 ctx.beginPath();
-                ctx.moveTo(5.5, 4.2); ctx.lineTo(13.5, 3.2);
-                ctx.lineTo(15.5, 6.8); ctx.lineTo(13.5, 15.8);
-                ctx.lineTo(6.0, 15.8);
+                ctx.moveTo(5.2, 4.0); ctx.lineTo(14.2, 4.0);
+                ctx.lineTo(15.4, 6.4); ctx.lineTo(14.4, 15.8);
+                ctx.lineTo(5.4, 15.8);
                 ctx.closePath();
                 ctx.fill();
+                // 胸部ダークハッチ＆腰部フレーム
+                ctx.fillStyle = '#4A1218';
+                ctx.fillRect(9.2, 5.2, 5.2, 4.8);
+                ctx.fillStyle = '#261418';
+                ctx.fillRect(5.8, 12.8, 8.2, 3.0);
 
-                // 鋭角ショルダー＆胸部ホワイトアクセント
-                ctx.fillStyle = '#FFE4E8';
-                ctx.beginPath();
-                ctx.moveTo(5.5, 4.2); ctx.lineTo(12.2, 3.4);
-                ctx.lineTo(11.4, 4.8); ctx.lineTo(6.2, 5.4);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#24080E';
-                ctx.fillRect(7.5, 12.8, 6.2, 3.0);
+                // 象徴的な紅の球形ショルダーアーマー（白識別帯＆リベット）
+                if (hasArc) {
+                    ctx.fillStyle = '#D8343E';
+                    ctx.beginPath();
+                    ctx.arc(8.2, 6.4, 3.6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#F8EFE8';
+                    ctx.fillRect(5.2, 5.6, 5.8, 1.3);
+                    ctx.strokeStyle = '#2E0A0E';
+                    ctx.lineWidth = 0.8;
+                    ctx.beginPath();
+                    ctx.arc(8.2, 6.4, 3.5, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
 
-                // エース機ツインブレードホーン＆シャープヘルメット
-                ctx.fillStyle = '#FF9AA4';
+                // 紅の丸ドーム頭＋高出力2連通信ロッドアンテナ＋ひさし＋ゴールド3連ターレットレンズ
+                ctx.strokeStyle = '#FFD0D4';
+                ctx.lineWidth = 0.9;
                 ctx.beginPath();
-                ctx.moveTo(10.5, 0.4); ctx.lineTo(14.5, -4.6);
-                ctx.lineTo(13.2, 0.2);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = headHi;
-                ctx.beginPath();
-                ctx.moveTo(6.8, 0.5); ctx.lineTo(12.2, -0.8);
-                ctx.lineTo(14.8, 1.2); ctx.lineTo(13.6, 5.0);
-                ctx.lineTo(6.8, 4.8);
-                ctx.closePath();
-                ctx.fill();
-
-                // 輝くゴールドモノアイ
-                ctx.fillStyle = '#0D0608';
-                ctx.fillRect(9.8, 1.0, 4.8, 2.2);
+                ctx.moveTo(8.0, 0.2); ctx.lineTo(6.6, -4.6);
+                ctx.moveTo(11.6, 0.0); ctx.lineTo(12.8, -3.6);
+                ctx.stroke();
+                if (hasArc) {
+                    ctx.fillStyle = headHi;
+                    ctx.beginPath();
+                    ctx.arc(10.0, 2.4, 3.8, Math.PI, 0);
+                    ctx.lineTo(13.8, 4.9);
+                    ctx.lineTo(6.2, 4.9);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.fillStyle = '#381014';
+                ctx.fillRect(6.4, 0.8, 8.4, 1.2);
+                ctx.fillStyle = '#16080A';
+                ctx.fillRect(10.4, 1.3, 4.4, 2.8);
                 ctx.save();
                 ctx.shadowColor = cfg.visorColor;
                 ctx.shadowBlur = 7;
                 ctx.fillStyle = cfg.visorColor;
-                ctx.fillRect(10.4, 1.3, 3.4, 1.4);
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillRect(11.8, 1.5, 1.2, 0.8);
+                if (hasArc) {
+                    ctx.beginPath();
+                    ctx.arc(13.2, 2.6, 1.4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.beginPath();
+                    ctx.arc(13.5, 2.2, 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
                 ctx.restore();
+                if (hasArc) {
+                    ctx.fillStyle = '#FF3344';
+                    ctx.beginPath();
+                    ctx.arc(11.1, 2.2, 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                }
 
-                // デュアル高速ツインバレル
-                ctx.fillStyle = '#4A5666';
-                ctx.fillRect(11.5, 5.8, 9.8, 1.8);
-                ctx.fillRect(11.5, 8.2, 8.0, 1.8);
-                ctx.fillStyle = '#D8E8FA';
-                ctx.fillRect(12.5, 6.0, 7.5, 0.7);
+                // 腕部ガトリング・ツインランチャー（ブルティッシュドッグ風）
+                ctx.fillStyle = '#3B4248';
+                ctx.fillRect(11.5, 5.6, 9.8, 2.0);
+                ctx.fillRect(11.5, 8.2, 8.0, 2.0);
+                ctx.fillStyle = '#C8D4DE';
+                ctx.fillRect(12.2, 5.9, 7.8, 0.7);
             }
         }
         else if (type === 'artillery') {
-            // 4-LEGGED RAIL SNIPER WALKER（4脚レールスナイパー）
+            // 4-LEGGED FIRE-SUPPORT AT（砲撃仕様AT・多脚移動砲台カスタム）
             ctx.strokeStyle = cfg.exhaustColor;
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -233,61 +272,67 @@ export const AttackerDraw = {
             this._drawArtilleryLegs(ctx, crouchOffset);
 
             if (!ghost) {
-                // 背部展開式レーダーディッシュ
-                ctx.fillStyle = '#4A4228';
-                ctx.beginPath();
-                ctx.moveTo(1.5, 4); ctx.lineTo(5.5, 1.5);
-                ctx.lineTo(5.5, 8.5); ctx.lineTo(1.5, 7);
-                ctx.closePath();
-                ctx.fill();
+                // 背部弾薬コンテナ＆火器管制パック
+                ctx.fillStyle = '#4A3E1E';
+                ctx.fillRect(1.2, 4.5, 4.2, 7.6);
+                ctx.fillStyle = '#C8B068';
+                ctx.fillRect(1.6, 5.0, 3.4, 1.0);
 
-                // 多面体砲塔ボディ
+                // 無骨な箱型砲塔ボディ（リベット＋装甲ハッチ）
                 if (hasGrad) {
-                    const g = ctx.createLinearGradient(4, 4, 17, 16);
-                    g.addColorStop(0, '#FFE478'); g.addColorStop(0.55, cfg.bodyColor); g.addColorStop(1, '#583E00');
+                    const g = ctx.createLinearGradient(4, 4.5, 17, 16);
+                    g.addColorStop(0, '#F6DA78'); g.addColorStop(0.55, cfg.bodyColor); g.addColorStop(1, '#583E00');
                     ctx.fillStyle = g;
                 } else {
                     ctx.fillStyle = cfg.bodyColor;
                 }
                 ctx.beginPath();
-                ctx.moveTo(4.5, 5.5); ctx.lineTo(15, 4.5);
-                ctx.lineTo(17.2, 8.5); ctx.lineTo(15.5, 15.8);
-                ctx.lineTo(5, 15.8);
+                ctx.moveTo(4.5, 4.8); ctx.lineTo(15.5, 4.8);
+                ctx.lineTo(17.0, 7.8); ctx.lineTo(15.8, 15.8);
+                ctx.lineTo(4.8, 15.8);
                 ctx.closePath();
                 ctx.fill();
+                ctx.fillStyle = '#4E3808';
+                ctx.fillRect(6.2, 12.6, 9.2, 2.8);
 
-                // 狙撃センサーヘッド＆真紅のスコープアイ
-                ctx.fillStyle = headHi;
-                ctx.beginPath();
-                ctx.moveTo(6.5, 1.2); ctx.lineTo(13.5, 0.2);
-                ctx.lineTo(15.2, 2.4); ctx.lineTo(14.2, 5.8);
-                ctx.lineTo(6.8, 5.8);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#180A08';
-                ctx.fillRect(10.5, 1.6, 4.2, 2.6);
+                // 低頭ドーム砲塔＋大型真紅スナイパーターレットレンズ（カメラフード付き）
+                if (hasArc) {
+                    ctx.fillStyle = headHi;
+                    ctx.beginPath();
+                    ctx.arc(10.5, 3.4, 3.8, Math.PI, 0);
+                    ctx.lineTo(14.4, 5.8);
+                    ctx.lineTo(6.6, 5.8);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.fillStyle = '#24180A';
+                ctx.fillRect(10.4, 1.5, 4.8, 3.0);
                 ctx.save();
                 ctx.shadowColor = '#FF2233';
                 ctx.shadowBlur = 7;
                 ctx.fillStyle = '#FF3344';
-                ctx.fillRect(11.2, 2.1, 3.0, 1.6);
-                ctx.fillStyle = '#FFD0D0';
-                ctx.fillRect(12.2, 2.3, 1.0, 0.8);
+                if (hasArc) {
+                    ctx.beginPath();
+                    ctx.arc(13.4, 3.0, 1.45, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#FFD8D8';
+                    ctx.beginPath();
+                    ctx.arc(13.7, 2.6, 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
                 ctx.restore();
 
-                // 長大なレールスナイパー砲＋マズルブレーキ
-                ctx.fillStyle = '#3C444E';
-                ctx.fillRect(13.5, 7.6, 13, 2.8);
-                ctx.fillStyle = '#D4DCE6';
-                ctx.fillRect(14.5, 8.0, 10, 0.9);
-                ctx.fillStyle = '#FF5544';
-                ctx.fillRect(16, 9.2, 6, 0.7);
-                ctx.fillStyle = '#222830';
-                ctx.fillRect(24, 6.8, 2.6, 4.4);
+                // 長大なソリッド・ロングキャノン＋放熱ジャケット＋マズルブレーキ
+                ctx.fillStyle = '#3C4246';
+                ctx.fillRect(13.5, 7.5, 13.0, 2.9);
+                ctx.fillStyle = '#C8D0D4';
+                ctx.fillRect(14.5, 7.9, 10.0, 0.9);
+                ctx.fillStyle = '#242A2E';
+                ctx.fillRect(24.0, 6.7, 2.6, 4.5);
             }
         }
         else {
-            // STANDARD TACTICAL ASSAULT FRAME（量産型アサルトフレーム）
+            // STANDARD MASS-PRODUCTION AT（量産型スコープドッグ系ミッド級AT）
             ctx.fillStyle = cfg.bodyColor;
             ctx.fillRect(5, 4, 10, 12);
             ctx.fillStyle = cfg.headColor;
@@ -305,61 +350,85 @@ export const AttackerDraw = {
             ctx.fillRect(17, 7, 2, 2);
 
             if (!ghost) {
-                // ジャンプパック＆スタビライザーフィン
-                ctx.fillStyle = lerpColor(cfg.backpackColor, '#0A1422', 0.35);
-                ctx.beginPath();
-                ctx.moveTo(2, 5); ctx.lineTo(-1.2, 2.8);
-                ctx.lineTo(0.2, 8.5); ctx.lineTo(2, 13);
-                ctx.closePath();
-                ctx.fill();
+                // 角型ミッションパック
+                ctx.fillStyle = lerpColor(cfg.backpackColor, '#0A1418', 0.32);
+                ctx.fillRect(1.0, 4.8, 4.6, 8.4);
+                ctx.fillStyle = hi;
+                ctx.fillRect(1.4, 5.1, 3.8, 0.9);
 
-                // 面取りチェストアーマー
+                // 寸胴・箱型ハッチ胴体
                 if (hasGrad) {
-                    const g = ctx.createLinearGradient(5, 3.5, 15.5, 16);
+                    const g = ctx.createLinearGradient(5, 3.8, 15.5, 16);
                     g.addColorStop(0, hi); g.addColorStop(0.55, cfg.bodyColor); g.addColorStop(1, lo);
                     ctx.fillStyle = g;
                 } else {
                     ctx.fillStyle = cfg.bodyColor;
                 }
                 ctx.beginPath();
-                ctx.moveTo(5.2, 4); ctx.lineTo(14.4, 3.6);
-                ctx.lineTo(15.8, 7.0); ctx.lineTo(14.6, 15.6);
-                ctx.lineTo(5.2, 15.6);
+                ctx.moveTo(4.8, 4.0); ctx.lineTo(14.6, 4.0);
+                ctx.lineTo(15.6, 6.6); ctx.lineTo(14.8, 15.6);
+                ctx.lineTo(5.0, 15.6);
                 ctx.closePath();
                 ctx.fill();
+                ctx.fillStyle = lerpColor(cfg.bodyColor, '#0A1620', 0.48);
+                ctx.fillRect(9.2, 5.2, 5.2, 4.6);
+                ctx.fillStyle = '#1E2A32';
+                ctx.fillRect(5.8, 12.6, 8.4, 3.0);
 
-                // 傾斜ショルダー＆腰ダークフレーム
-                ctx.fillStyle = hi;
-                ctx.beginPath();
-                ctx.moveTo(4.2, 4.5); ctx.lineTo(10.2, 3.0);
-                ctx.lineTo(11.4, 6.8); ctx.lineTo(5.2, 7.6);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#1B2A3C';
-                ctx.fillRect(6, 12.6, 8.2, 3.0);
+                // 球形ショルダーアーマー
+                if (hasArc) {
+                    ctx.fillStyle = hi;
+                    ctx.beginPath();
+                    ctx.arc(8.0, 6.4, 3.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#1A2832';
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                }
 
-                // タクティカルヘルメット＆発光モノアイバイザー
-                ctx.fillStyle = headHi;
+                // 丸ドーム頭＋通信ロッド＋ひさし＋3連ターレットレンズ
+                ctx.strokeStyle = '#C8DCE4';
+                ctx.lineWidth = 0.8;
                 ctx.beginPath();
-                ctx.moveTo(6.0, 0.4); ctx.lineTo(12.2, -0.8);
-                ctx.lineTo(14.5, 1.2); ctx.lineTo(13.8, 4.9);
-                ctx.lineTo(6.2, 4.9);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#0B1624';
-                ctx.fillRect(9.6, 0.9, 4.4, 2.8);
+                ctx.moveTo(7.2, 0.4); ctx.lineTo(5.8, -3.6);
+                ctx.stroke();
+                if (hasArc) {
+                    ctx.fillStyle = headHi;
+                    ctx.beginPath();
+                    ctx.arc(10.0, 2.4, 3.8, Math.PI, 0);
+                    ctx.lineTo(13.8, 4.9);
+                    ctx.lineTo(6.2, 4.9);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.fillStyle = '#1E2C34';
+                ctx.fillRect(6.4, 0.8, 8.2, 1.2);
+                ctx.fillStyle = '#0D1820';
+                ctx.fillRect(10.2, 1.3, 4.2, 2.8);
                 ctx.save();
                 ctx.shadowColor = cfg.visorColor;
                 ctx.shadowBlur = 6;
                 ctx.fillStyle = cfg.visorColor;
-                ctx.fillRect(10.2, 1.4, 3.2, 1.6);
+                if (hasArc) {
+                    ctx.beginPath();
+                    ctx.arc(12.8, 2.6, 1.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
                 ctx.restore();
+                if (hasArc) {
+                    ctx.fillStyle = '#FF5544';
+                    ctx.beginPath();
+                    ctx.arc(10.9, 2.2, 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
 
-                // タクティカルパルスライフル
-                ctx.fillStyle = '#3E4C5E';
-                ctx.fillRect(12.2, 6.4, 7.2, 2.8);
-                ctx.fillStyle = '#C8DAEC';
-                ctx.fillRect(13.2, 6.8, 5.2, 0.8);
+                // ATヘビィマシンガン
+                ctx.fillStyle = '#3B464E';
+                ctx.fillRect(12.2, 6.4, 7.4, 2.8);
+                ctx.fillStyle = '#252E34';
+                ctx.fillRect(13.8, 9.0, 2.4, 2.4);
+                ctx.fillStyle = '#C2D0D8';
+                ctx.fillRect(13.0, 6.8, 5.4, 0.8);
             }
         }
 

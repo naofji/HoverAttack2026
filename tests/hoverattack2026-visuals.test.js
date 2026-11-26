@@ -92,7 +92,7 @@ test('HoverAttack2026: PostFX は被弾時の HP 減少を検知してエッジ�
     assert.ok(fx._damageFlash < prev, '被弾フラッシュが減衰していない');
 });
 
-test('HoverAttack2026: 自機ロボット HA-26 は多面体アーマー・Vアンテナ・グラデーションで描画される', async () => {
+test('HoverAttack2026: 自機ロボット HA-26 はボトムズAT風ドーム頭・3連ターレットレンズ・球形肩アーマーで描画される', async () => {
     const { Player } = await import('../src/js/entities/Player.js');
     const game = {
         map: { isSolidAtPixel: () => false, pixelToTile: () => ({ r: 0, c: 0 }) },
@@ -109,11 +109,13 @@ test('HoverAttack2026: 自機ロボット HA-26 は多面体アーマー・Vア�
     const ctx = makeFakeCtx();
     player.draw(ctx);
     const polyFills = ctx.calls.filter((c) => c.name === 'fill').length;
+    const arcs = ctx.calls.filter((c) => c.name === 'arc').length;
     const grads = ctx.calls.filter(
         (c) => c.name === 'set:fillStyle' && typeof c.args[0] === 'object' && c.args[0] !== null && c.args[0].type === 'linearGradient',
     ).length;
-    assert.ok(polyFills >= 8, `多面体パーツ描画が少なすぎる: ${polyFills}`);
-    assert.ok(grads >= 4, `メタリックグラデーションが少なすぎる: ${grads}`);
+    assert.ok(polyFills >= 10, `AT造形パーツ描画が少なすぎる: ${polyFills}`);
+    assert.ok(arcs >= 6, `ドーム頭・3連ターレットレンズ・球形肩・ホイールの円弧が少なすぎる: ${arcs}`);
+    assert.ok(grads >= 4, `ミリタリーグラデーションが少なすぎる: ${grads}`);
 });
 
 test('HoverAttack2026: 全敵ロボ・母艦・基地が 2026 年版多面体造形で安全に描画される', async () => {

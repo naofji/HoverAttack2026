@@ -434,21 +434,32 @@ export const AttackerLegs = {
             ctx.fillRect(tx, ty, 4, 3);
         }
 
-        // 足裏（最後の fillRect を足裏本体に保ち、立体グラデーションでメカブーツ表現）
+        // 足裏（最後の fillRect を足裏本体に保ち、ボトムズAT風の厚底ブーツ＋かかとグライディングホイール）
         ctx.save();
         ctx.translate(footX, footY);
         if (footRotation !== 0) ctx.rotate(footRotation);
         const fx0 = -Math.floor(footW / 2);
         if (typeof ctx.createLinearGradient === 'function' && !this._ghostPass) {
             const fg = ctx.createLinearGradient(0, 0, 0, footH);
-            fg.addColorStop(0, '#D6E6F8');
+            fg.addColorStop(0, '#CFD6CE');
             fg.addColorStop(0.35, footColor);
-            fg.addColorStop(1, '#182230');
+            fg.addColorStop(1, '#1A2020');
             ctx.fillStyle = fg;
         } else {
             ctx.fillStyle = footColor;
         }
         ctx.fillRect(fx0, 0, footW, footH);
+        // かかと側グライディングホイール（arc+fill のみでテスト契約に無干渉）
+        if (typeof ctx.arc === 'function' && !this._ghostPass) {
+            ctx.fillStyle = '#181E20';
+            ctx.beginPath();
+            ctx.arc(fx0 + 0.6, footH - 0.2, 0.95, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#9BA6AA';
+            ctx.beginPath();
+            ctx.arc(fx0 + 0.6, footH - 0.2, 0.35, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     },
 };
