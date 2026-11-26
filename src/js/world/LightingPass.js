@@ -307,10 +307,10 @@ export class LightingPass {
                 const rgb = proj.isPlayerOwned ? '255, 145, 42' : '255, 225, 55';
                 stampLight(ctx, proj.x, proj.y, 16, rgb, proj.isPlayerOwned ? 0.28 : 0.24);
             } else if (proj.townKind === 'grenade') {
-                // グレネード: 自機＝緑系、敵＝赤系（強さは自機・敵とも控えめに統一）
+                // グレネード: 自機＝落ち着いた緑系、敵＝赤系（強さは控えめに統一）
                 const blink = 0.55 + 0.45 * Math.abs(Math.sin(t * 18));
-                const rgb = proj.isPlayerOwned ? '65, 235, 105' : '255, 75, 65';
-                stampLight(ctx, proj.x, proj.y, 20, rgb, 0.24 * blink);
+                const rgb = proj.isPlayerOwned ? '85, 175, 105' : '255, 75, 65';
+                stampLight(ctx, proj.x, proj.y, 18, rgb, (proj.isPlayerOwned ? 0.18 : 0.22) * blink);
             } else if (proj.isPlayerOwned === false) {
                 // 敵ミサイル
                 stampLight(ctx, proj.x, proj.y, 28, '255, 110, 60', 0.34);

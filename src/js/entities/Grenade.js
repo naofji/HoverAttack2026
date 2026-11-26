@@ -131,10 +131,10 @@ export class Grenade {
         ctx.translate(this.x, this.y);
         ctx.rotate(this.rotation);
 
-        // 2026年版 タクティカル・フラググレネード（自機＝緑系／敵＝赤系で一目で判別可能、同程度の控えめな表現）
-        const bodyColor = this.isPlayerOwned ? '#38B852' : '#B83228';
-        const bandColor = this.isPlayerOwned ? '#A8FF88' : '#FF7755';
-        const ledColor = this.isPlayerOwned ? '#55FF77' : '#FF3344';
+        // 2026年版 タクティカル・フラググレネード（自機＝落ち着いたミリタリーグリーン／敵＝赤系）
+        const bodyColor = this.isPlayerOwned ? '#4A7A4C' : '#B83228';
+        const bandColor = this.isPlayerOwned ? '#8AB87E' : '#FF7755';
+        const ledColor = this.isPlayerOwned ? '#6ED678' : '#FF3344';
         ctx.fillStyle = bodyColor;
         ctx.beginPath();
         ctx.arc(0, 0.4, 3.6, 0, Math.PI * 2);

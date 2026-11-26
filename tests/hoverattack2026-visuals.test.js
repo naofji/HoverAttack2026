@@ -364,7 +364,7 @@ test('HoverAttack2026: 自機バーナー光彩は背部ノズル位置にあり
     eg.draw(egCtx);
     const pgColors = pgCtx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
     const egColors = egCtx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
-    assert.ok(pgColors.includes('#38B852'), '自機グレネードが緑系になっていない');
+    assert.ok(pgColors.includes('#4A7A4C'), '自機グレネードが落ち着いた緑系になっていない');
     assert.ok(egColors.includes('#B83228'), '敵グレネードが赤系になっていない');
 
     // 3) LightingPass: プレイヤーのバーナー光彩は足元(p.y + p.height + 6)ではなく _hoverNozzle() 基準
