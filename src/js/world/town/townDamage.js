@@ -125,11 +125,34 @@ export const TownDamage = {
     /** 建物 b の焼けたかけらを、冷め具合の色で重ねる。建物が薄い間は同じだけ薄く */
     _drawHeat(ctx, b, hot) {
         ctx.globalAlpha = b.alpha;
+        const canGlow = typeof ctx.createRadialGradient === 'function' && typeof ctx.arc === 'function';
         for (const { k, age } of hot) {
             if (!b.cells[k]) continue;   // 欠けた tick の描画（_updateHeat の前）でも穴の上に描かない
             const i = k % b.cw;
-            ctx.fillStyle = lerpColor(FACTORY_HEAT_COLORS.hot, FACTORY_HEAT_COLORS.burnt, age / FACTORY_HEAT_COOL);
-            ctx.fillRect(b.x + i * CHUNK, b.y + ((k - i) / b.cw) * CHUNK, CHUNK, CHUNK);
+            const px = b.x + i * CHUNK;
+            const py = b.y + ((k - i) / b.cw) * CHUNK;
+            const coolRatio = age / FACTORY_HEAT_COOL;
+            ctx.fillStyle = lerpColor(FACTORY_HEAT_COLORS.hot, FACTORY_HEAT_COLORS.burnt, coolRatio);
+            ctx.fillRect(px, py, CHUNK, CHUNK);
+
+            // 2026年版 熔融赤熱ハロー（冷めきる前の熱い間だけ加算合成でほのかに輝く）
+            if (canGlow && coolRatio < 0.72) {
+                const heat = 1 - coolRatio / 0.72;
+                const cx = px + CHUNK / 2;
+                const cy = py + CHUNK / 2;
+                const prevComp = ctx.globalCompositeOperation;
+                ctx.globalCompositeOperation = 'lighter';
+                const gr = 5.5 + heat * 3.5;
+                const g = ctx.createRadialGradient(cx, cy, 0.4, cx, cy, gr);
+                g.addColorStop(0, `rgba(255, 225, 145, ${0.55 * heat})`);
+                g.addColorStop(0.45, `rgba(255, 85, 25, ${0.32 * heat})`);
+                g.addColorStop(1, 'rgba(200, 35, 10, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(cx, cy, gr, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = prevComp;
+            }
         }
         ctx.globalAlpha = 1;
     },

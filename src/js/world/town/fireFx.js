@@ -32,9 +32,53 @@ export class FlameParticle {
 
     /** flicker は 0〜1。大きさを揺らしてちらつかせる（描くたびに呼び手が乱数を渡す） */
     draw(ctx, flicker) {
-        const s = Math.max(1, Math.round(this.size * (0.6 + 0.4 * flicker) * (this.life / this.maxLife + 0.3)));
-        ctx.fillStyle = TOWN_FLAME_COLORS[this.colorIndex];
-        ctx.fillRect(Math.round(this.x - s / 2), Math.round(this.y - s / 2), s, s);
+        const lifeRatio = this.life / this.maxLife;
+        const s = Math.max(1, Math.round(this.size * (0.6 + 0.4 * flicker) * (lifeRatio + 0.3)));
+        const col = TOWN_FLAME_COLORS[this.colorIndex];
+
+        if (typeof ctx.beginPath !== 'function') {
+            ctx.fillStyle = col;
+            ctx.fillRect(Math.round(this.x - s / 2), Math.round(this.y - s / 2), s, s);
+            return;
+        }
+
+        const prevComp = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+
+        // 1) 2026年版 柔らかな炎の熱グロー
+        if (typeof ctx.createRadialGradient === 'function') {
+            const gr = Math.max(2.2, s * 2.1);
+            const g = ctx.createRadialGradient(this.x, this.y, 0.2, this.x, this.y, gr);
+            g.addColorStop(0, `rgba(255, 220, 110, ${0.42 * lifeRatio})`);
+            g.addColorStop(0.5, `rgba(255, 110, 30, ${0.22 * lifeRatio})`);
+            g.addColorStop(1, 'rgba(180, 40, 10, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, gr, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 2) 炎の舌本体（テスト契約の TOWN_FLAME_COLORS をそのまま使用）
+        const r = Math.max(1.2, s * 0.65);
+        const h = r * (1.7 + 0.4 * flicker);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y - h);
+        ctx.lineTo(this.x + r, this.y + r * 0.2);
+        ctx.lineTo(this.x, this.y + r * 0.9);
+        ctx.lineTo(this.x - r, this.y + r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3) 生まれたての熱い純白黄コア
+        if (this.colorIndex === 0) {
+            ctx.fillStyle = 'rgba(255, 252, 225, 0.85)';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, Math.max(0.7, r * 0.45), 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.globalCompositeOperation = prevComp;
     }
 }
 

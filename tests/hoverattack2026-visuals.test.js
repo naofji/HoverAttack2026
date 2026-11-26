@@ -261,3 +261,83 @@ test('HoverAttack2026: タレット・要塞バリア・電流床・格納塔・
     kit.draw(pkCtx);
     assert.ok(pkCtx.calls.some((c) => c.name === 'stroke'), 'ピックアップの金属ベゼル枠が無い');
 });
+
+test('HoverAttack2026: 町・植物・雪の木・つらら・工場・要塞基地のサーフェス質感強化と動的ライト・炎が機能する', async () => {
+    const { Town } = await import('../src/js/world/town/Town.js');
+    const { FlameParticle } = await import('../src/js/world/town/fireFx.js');
+    const { MAT_ADOBE, MAT_METAL, MAT_PLANT, MAT_ICE } = await import('../src/js/world/town/chunks.js');
+    const {
+        TOWN_DETAIL_COLORS, FACTORY_DETAIL_COLORS, FORTRESS_BASE_DETAIL_COLORS,
+    } = await import('../src/js/world/town/palette.js');
+
+    const created = [];
+    const createCanvas = (w, h) => {
+        const cv = { width: w, height: h, ctx: makeFakeCtx() };
+        cv.getContext = () => cv.ctx;
+        created.push(cv);
+        return cv;
+    };
+
+    const specs = [
+        // 3面の町（窓灯り付き）
+        {
+            site: 'floor', style: 'A', kind: 'tower', x: 10, y: 10, w: 24, h: 32,
+            parts: [
+                { x: 0, y: 0, w: 24, h: 32, color: '#7d5a2a', mat: MAT_ADOBE, solid: true },
+                { x: 8, y: 8, w: 4, h: 4, color: TOWN_DETAIL_COLORS.winLit, mat: 0, solid: false },
+            ],
+        },
+        // 4面の植物
+        {
+            site: 'floor', style: 'P', kind: 'tallFern', soft: true, flora: 'leaf', x: 50, y: 10, w: 24, h: 32,
+            parts: [{ rings: [[[2, 2], [22, 2], [22, 30], [2, 30]]], color: '#44641f', mat: MAT_PLANT, solid: true }],
+        },
+        // 5面の雪の木
+        {
+            site: 'floor', style: 'S', kind: 'fir', soft: true, flora: 'snow', x: 90, y: 10, w: 24, h: 36,
+            parts: [{ rings: [[[12, 2], [22, 34], [2, 34]]], color: '#c3d0de', mat: MAT_PLANT, solid: true }],
+        },
+        // 5面のつらら
+        {
+            site: 'ceiling', style: 'I', kind: 'icicle', brittle: true, x: 130, y: 0, w: 12, h: 28, footX: 6,
+            parts: [{ rings: [[[2, 0], [10, 0], [6, 28]]], color: '#8fb4d6', mat: MAT_ICE, solid: true }],
+        },
+        // 6面の工場
+        {
+            site: 'floor', style: 'F', kind: 'press', x: 160, y: 10, w: 24, h: 24,
+            parts: [
+                { x: 0, y: 0, w: 24, h: 24, color: '#5e636b', mat: MAT_METAL, solid: true },
+                { x: 4, y: 4, w: 8, h: 4, color: FACTORY_DETAIL_COLORS.glass, mat: 0, solid: false },
+                { x: 4, y: 16, w: 16, h: 2, color: FACTORY_DETAIL_COLORS.hazard, mat: 0, solid: false },
+            ],
+        },
+        // 7面の要塞基地
+        {
+            site: 'floor', style: 'K', kind: 'lab', x: 200, y: 10, w: 32, h: 24,
+            parts: [
+                { x: 0, y: 0, w: 32, h: 24, color: '#a0a8b0', mat: MAT_METAL, solid: true },
+                { x: 8, y: 6, w: 4, h: 4, color: FORTRESS_BASE_DETAIL_COLORS.signal, mat: 0, solid: false },
+            ],
+        },
+    ];
+
+    const town = new Town(specs, { createCanvas, isSolidTile: () => true });
+    assert.equal(created.length, specs.length);
+    for (let i = 0; i < specs.length; i++) {
+        const fills = created[i].ctx.calls.filter((c) => c.name === 'fill').length;
+        assert.ok(fills >= 2, `${specs[i].kind}: 2026年版サーフェス強化のパス塗りが不足 (${fills})`);
+    }
+    // 窓灯り・信号灯の動的ライトが抽出され、Town.draw で描画されること
+    assert.ok(town.buildings[0].lights.length > 0, '3面の町の窓灯りが抽出されていない');
+    assert.ok(town.buildings[5].lights.length > 0, '7面の基地の信号灯が抽出されていない');
+    const drawCtx = makeFakeCtx();
+    town.draw(drawCtx, { x: 0, y: 0, w: 400, h: 200 });
+    assert.ok(drawCtx.calls.some((c) => c.name === 'createRadialGradient'), '建物の動的ライトグローが描かれていない');
+
+    // 炎パーティクルの 2026 年版描画
+    const flame = new FlameParticle(20, 20, 0, -1, 3, 20);
+    const flCtx = makeFakeCtx();
+    flame.draw(flCtx, 0.5);
+    assert.ok(flCtx.calls.some((c) => c.name === 'createRadialGradient'), '炎の熱グローが無い');
+    assert.ok(flCtx.calls.filter((c) => c.name === 'fill').length >= 2, '炎の舌＋白熱コアが無い');
+});

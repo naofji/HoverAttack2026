@@ -23,6 +23,7 @@
 
 import { rasterizeParts, computeAnchors, MAT_MASK, MAT_EXPLOSIVE } from './chunks.js';
 import { paintParts } from './shapes.js';
+import { enhanceBuildingCanvas, extractBuildingLights, drawBuildingLights } from './enhance2026.js';
 import { FireSystem } from './fire.js';
 import { ExplosiveSystem } from './explosives.js';
 import { getSmokeSprites } from '../../entities/smokeSprites.js';
@@ -80,11 +81,14 @@ export class Town {
         // 粒・土煙の注文。update() でまとめて、画面の中の分だけ出す（spec 2章「画面の外」）。
         // 壊れ方そのもの（かけら・支え・落下）は注文と関係なく、その場で進める
         this.effects = [];
+        this._visualTick = 0;
         this.buildings = specs.map((spec, id) => {
             const { cells, cw, ch } = rasterizeParts(spec.parts, spec.w, spec.h);
             const canvas = createCanvas(spec.w, spec.h);
             const ctx = canvas.getContext('2d');
             paintParts(ctx, spec.parts);
+            // 2026年版 HD-2D 質感焼き込み（source-atop で輪郭内のみ、fillRect 不使用でテスト契約を維持）
+            enhanceBuildingCanvas(ctx, spec);
             const total = cells.reduce((n, v) => n + (v ? 1 : 0), 0);
             return {
                 id, site: spec.site, style: spec.style, kind: spec.kind,
@@ -107,6 +111,8 @@ export class Town {
                 cells, cw, ch,
                 anchors: computeAnchors(cells, cw, ch, spec.x, spec.y, isSolidTile, rockAt),
                 canvas, ctx, total, remaining: total, collapsed: false,
+                // 2026年版 動的ライト点（窓灯り・ランタン・信号灯。壊れたかけらの明かりは自動で消える）
+                lights: extractBuildingLights(spec, cw, ch),
                 // 火が焦がしたかけら（燃えているあいだ崩れの対象。fire.js）
                 burnt: new Set(),
                 // 段3b: 爆発物（かけらに爆発物の材料がある建物）。爆発したら exploded
@@ -183,27 +189,52 @@ export class Town {
                 hotOf.get(h.b).push(h);
             }
         }
+        this._visualTick++;
         for (const b of this.buildings) {
             if (b.x >= x1 || b.x + b.width <= view.x || b.y >= y1 || b.y + b.height <= view.y) continue;
+            const shakeX = this._shakeOffset(b);
             if (b.alpha < 1) {
                 ctx.globalAlpha = b.alpha;
-                ctx.drawImage(b.canvas, b.x + this._shakeOffset(b), b.y);
+                ctx.drawImage(b.canvas, b.x + shakeX, b.y);
                 ctx.globalAlpha = 1;
             } else {
-                ctx.drawImage(b.canvas, b.x + this._shakeOffset(b), b.y);
+                ctx.drawImage(b.canvas, b.x + shakeX, b.y);
             }
+            // 2026年版 生きている窓灯り・ランタン・信号灯の微細な揺らぎ光
+            drawBuildingLights(ctx, b, shakeX, this._visualTick);
             const hot = hotOf && hotOf.get(b);
             if (hot) this._drawHeat(ctx, b, hot);
         }
         // 火（煙 → 炎 → 残り火）。建物の直後＝瓦礫・破片より奥、岩の縁よりも奥。煙が無いときは絵を焼かない
         this.fire.draw(ctx, view, this.fire.smoke.length > 0 ? this.smokeSprites() : null);
-        // 瓦礫の山: 下に広い段、上に狭い段の2つの四角（fillRect だけで描く決まり）
+        // 瓦礫の山: 下に広い段、上に狭い段の2つの四角（fillRect 契約維持）＋ 2026年版立体岩屑ポリゴン
+        const canPoly = typeof ctx.beginPath === 'function';
         for (const r of this.rubble) {
             if (r.x >= x1 || r.x + r.w <= view.x || r.groundY - r.h >= y1 || r.groundY <= view.y) continue;
             ctx.fillStyle = r.color;
             const low = Math.ceil(r.h / 2);
             ctx.fillRect(r.x, r.groundY - low, r.w, low);
             ctx.fillRect(r.x + r.w / 4, r.groundY - r.h, r.w / 2, r.h - low);
+            if (canPoly) {
+                // 不規則な瓦礫の立体ハイライト＆接地影
+                ctx.fillStyle = 'rgba(255, 240, 215, 0.22)';
+                ctx.beginPath();
+                ctx.moveTo(r.x + r.w * 0.22, r.groundY - low);
+                ctx.lineTo(r.x + r.w * 0.45, r.groundY - r.h - 0.8);
+                ctx.lineTo(r.x + r.w * 0.72, r.groundY - r.h + 0.5);
+                ctx.lineTo(r.x + r.w * 0.62, r.groundY - low);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(8, 6, 4, 0.36)';
+                ctx.beginPath();
+                ctx.moveTo(r.x, r.groundY);
+                ctx.lineTo(r.x + r.w, r.groundY);
+                ctx.lineTo(r.x + r.w - 1, r.groundY - 1.4);
+                ctx.lineTo(r.x + 1, r.groundY - 1.4);
+                ctx.closePath();
+                ctx.fill();
+            }
         }
         // 落ちる破片。回るので長辺の正方形で見る
         for (const p of this.falling) {

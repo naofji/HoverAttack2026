@@ -451,7 +451,36 @@ export class CaveBackdrop {
             ctx.fillStyle = lerpColor(this.colors.rockLight, '#3A6A90', 0.27);
         }
 
-        // バイオルミネッセンス発光苔クラスター
+        // バイオルミネッセンス発光苔クラスター＆遠景の古代シダシルエット
+        const fernColor = lerpColor(this.colors.voidColor, this.colors.rockDark, 0.72);
+        for (let x = 25; x < W; x += 115) {
+            if (rng.next() < 0.32) continue;
+            const fx = x + rng.next() * 55;
+            const fy = H * (0.76 + rng.next() * 0.08);
+            const fh = 28 + rng.next() * 34;
+            const fw = 16 + rng.next() * 18;
+            ctx.fillStyle = fernColor;
+            ctx.beginPath();
+            ctx.moveTo(fx - 2, fy + 10);
+            ctx.lineTo(fx, fy - fh);
+            ctx.lineTo(fx + 2, fy + 10);
+            ctx.closePath();
+            ctx.fill();
+            // 扇状に開く古代シダの葉シルエット
+            for (const side of [-1, 1]) {
+                for (let k = 0; k < 3; k++) {
+                    const yBase = fy - fh * (0.35 + k * 0.24);
+                    const reach = fw * (1.0 - k * 0.22);
+                    ctx.beginPath();
+                    ctx.moveTo(fx, yBase);
+                    ctx.lineTo(fx + side * reach * 0.65, yBase - 6);
+                    ctx.lineTo(fx + side * reach, yBase + 4);
+                    ctx.lineTo(fx + side * reach * 0.45, yBase + 3);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+        }
         for (let x = 40; x < W; x += 130) {
             if (rng.next() < 0.4) continue;
             const bx = x + rng.next() * 70;
@@ -468,8 +497,38 @@ export class CaveBackdrop {
         }
     }
 
-    /** 雪と氷（5面）: 遠景の氷結晶スパークル＆下部の冷気霧帯 */
+    /** 雪と氷（5面）: 遠景の針葉樹林シルエット・氷結晶スパークル＆下部の冷気霧帯 */
     _drawSnowDecor(ctx, rng, W, H, accent) {
+        // 遠景の雪をかぶった針葉樹林シルエット（下層に奥行きを作る）
+        const treeColor = lerpColor(this.colors.voidColor, this.colors.rockDark, 0.68);
+        for (let x = 10; x < W; x += 68) {
+            if (rng.next() < 0.28) continue;
+            const tx = x + rng.next() * 40;
+            const th = 42 + rng.next() * 58;
+            const tw = 16 + rng.next() * 16;
+            const baseY = H;
+            ctx.fillStyle = treeColor;
+            for (let tier = 0; tier < 3; tier++) {
+                const ty = baseY - th * (0.42 + tier * 0.26);
+                const thTier = th * 0.38;
+                const hw = tw * (1 - tier * 0.24);
+                ctx.beginPath();
+                ctx.moveTo(tx, ty - thTier);
+                ctx.lineTo(tx + hw, ty + thTier * 0.2);
+                ctx.lineTo(tx - hw, ty + thTier * 0.2);
+                ctx.closePath();
+                ctx.fill();
+            }
+            // 樹冠上辺の淡い雪リム
+            ctx.strokeStyle = withAlpha(accent.crystal, 0.14);
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(tx - tw * 0.45, baseY - th * 0.78);
+            ctx.lineTo(tx, baseY - th * 1.04);
+            ctx.lineTo(tx + tw * 0.45, baseY - th * 0.78);
+            ctx.stroke();
+        }
+
         if (typeof ctx.createLinearGradient === 'function') {
             const mist = ctx.createLinearGradient(0, H * 0.72, 0, H);
             mist.addColorStop(0, 'rgba(140, 210, 255, 0)');
@@ -490,33 +549,83 @@ export class CaveBackdrop {
         }
     }
 
-    /** 霧の工場地帯（6面）: 霞んだ遠景サイロ・鉄塔・送電フレーム・航空障害灯 */
+    /** 霧の工場地帯（6面）: 霞んだ遠景サイロ・ノコギリ屋根工場棟・蒸気煙突・トラス鉄塔・航空障害灯 */
     _drawFogIndustry(ctx, rng, W, H, accent) {
         // 6面 Cafe Noir (#4B3621) の前景輝度 0.45倍上限（約25）に収めるため低輝度に抑える
         const siloColor = lerpColor(this.colors.voidColor, '#161A22', 0.42);
         const strutColor = lerpColor(this.colors.voidColor, '#1C212C', 0.38);
 
-        for (let x = 30; x < W; x += 210) {
+        for (let x = 30; x < W; x += 195) {
             const kind = rng.next();
-            const bx = x + rng.next() * 60;
-            if (kind < 0.5) {
-                // 巨大サイロ＋上部ドーム＋赤灯
+            const bx = x + rng.next() * 55;
+            if (kind < 0.38) {
+                // 巨大サイロ＋上部ドーム＋連絡配管＋航空障害灯
                 const w = 54 + rng.next() * 44;
                 const h = 180 + rng.next() * 190;
                 const topY = H - h;
                 ctx.fillStyle = siloColor;
                 ctx.fillRect(bx, topY, w, h);
+                // 上部ドームシルエット
+                ctx.beginPath();
+                ctx.arc(bx + w * 0.5, topY, w * 0.46, Math.PI, 0);
+                ctx.closePath();
+                ctx.fill();
+                // 側面ハイライトリム＆横バンド
                 ctx.fillStyle = withAlpha('#8FA4BF', 0.14);
                 ctx.fillRect(bx, topY, 4, h);
+                ctx.fillStyle = withAlpha('#8FA4BF', 0.08);
+                for (let ry = topY + 28; ry < H - 20; ry += 42) {
+                    ctx.fillRect(bx, ry, w, 2);
+                }
                 // 航空障害灯
                 ctx.fillStyle = withAlpha(accent.crystal, 0.55);
-                ctx.fillRect(bx + w * 0.5 - 2, topY - 4, 4, 4);
+                ctx.fillRect(bx + w * 0.5 - 2, topY - w * 0.46 - 4, 4, 4);
                 if (typeof ctx.createRadialGradient === 'function') {
-                    const g = ctx.createRadialGradient(bx + w * 0.5, topY - 2, 0, bx + w * 0.5, topY - 2, 18);
+                    const ly = topY - w * 0.46 - 2;
+                    const g = ctx.createRadialGradient(bx + w * 0.5, ly, 0, bx + w * 0.5, ly, 18);
                     g.addColorStop(0, withAlpha(accent.crystal, 0.25));
                     g.addColorStop(1, 'rgba(0,0,0,0)');
                     ctx.fillStyle = g;
-                    ctx.fillRect(bx + w * 0.5 - 18, topY - 20, 36, 36);
+                    ctx.fillRect(bx + w * 0.5 - 18, ly - 18, 36, 36);
+                }
+            } else if (kind < 0.72) {
+                // ノコギリ屋根の工場棟＋高煙突＋上昇蒸気プルーム
+                const bays = 3 + Math.floor(rng.next() * 2);
+                const bayW = 28 + rng.next() * 12;
+                const totalW = bays * bayW;
+                const h = 110 + rng.next() * 110;
+                const topY = H - h;
+                ctx.fillStyle = siloColor;
+                ctx.fillRect(bx, topY, totalW, h);
+                for (let b = 0; b < bays; b++) {
+                    const rx = bx + b * bayW;
+                    ctx.beginPath();
+                    ctx.moveTo(rx, topY);
+                    ctx.lineTo(rx + bayW * 0.72, topY - 18);
+                    ctx.lineTo(rx + bayW, topY);
+                    ctx.closePath();
+                    ctx.fill();
+                    // 天窓の淡い工業灯
+                    ctx.fillStyle = withAlpha(accent.crystal, 0.14);
+                    ctx.fillRect(rx + 6, topY + 14, bayW - 12, 4);
+                    ctx.fillStyle = siloColor;
+                }
+                // 煙突＋淡い蒸気プルーム
+                const stackX = bx + totalW - 18;
+                const stackH = 65 + rng.next() * 55;
+                ctx.fillStyle = siloColor;
+                ctx.fillRect(stackX, topY - stackH, 10, stackH);
+                if (typeof ctx.createRadialGradient === 'function') {
+                    for (let p = 0; p < 3; p++) {
+                        const px = stackX + 8 + p * 16;
+                        const py = topY - stackH - 10 - p * 14;
+                        const pr = 18 + p * 12;
+                        const sg = ctx.createRadialGradient(px, py, 2, px, py, pr);
+                        sg.addColorStop(0, `rgba(180, 195, 215, ${0.12 - p * 0.03})`);
+                        sg.addColorStop(1, 'rgba(180, 195, 215, 0)');
+                        ctx.fillStyle = sg;
+                        ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+                    }
                 }
             } else {
                 // トラス鉄塔シルエット
