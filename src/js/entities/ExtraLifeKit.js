@@ -37,21 +37,30 @@ export class ExtraLifeKit extends PickupItem {
         this._drawSparkles(ctx);
     }
 
-    /** 自機ロボットを 16px の中に縮めた絵（Player._drawBody と同じ配色・同じ並び） */
+    /** 自機ロボット（ボトムズAT風ミニアイコン）を 16px の中に縮めた絵（配色契約を維持） */
     drawIcon(ctx, x, y) {
         // バックパック（奥）
         ctx.fillStyle = '#AAAAAA';
         ctx.fillRect(x + 3, y + 6, 2, 5);
         ctx.fillStyle = '#FF6600';
         ctx.fillRect(x + 3, y + 10, 2, 2);
-        // 体と頭
+        // 胴体と丸ドーム頭（ボトムズAT風）
         ctx.fillStyle = '#E8E8E8';
         ctx.fillRect(x + 5, y + 6, 6, 6);
         ctx.fillStyle = '#CCCCCC';
-        ctx.fillRect(x + 5, y + 2, 6, 4);
-        // バイザー（地の青より濃くして、銀の頭の上で読めるようにする）
+        ctx.beginPath();
+        ctx.arc(x + 8, y + 5, 3, Math.PI, 0);
+        ctx.lineTo(x + 11, y + 6);
+        ctx.lineTo(x + 5, y + 6);
+        ctx.closePath();
+        ctx.fill();
+        // ターレットレンズバイザー（暗いスリット＋青＆白光点）
+        ctx.fillStyle = '#182433';
+        ctx.fillRect(x + 6, y + 3.5, 5, 2);
         ctx.fillStyle = '#0077CC';
-        ctx.fillRect(x + 8, y + 3, 2, 2);
+        ctx.fillRect(x + 8, y + 3.5, 2, 2);
+        ctx.fillStyle = '#8CF0FF';
+        ctx.fillRect(x + 9, y + 4, 1, 1);
         // 脚
         ctx.fillStyle = '#DDDDDD';
         ctx.fillRect(x + 5, y + 12, 2, 3);

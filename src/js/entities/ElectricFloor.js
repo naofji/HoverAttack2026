@@ -137,15 +137,27 @@ export class ElectricFloor {
         const active = phase === ELECTRIC_PHASE.ACTIVE;
         const warn = phase === ELECTRIC_PHASE.WARN;
         const frame = Math.floor(this.timer / 2);   // 形は2フレームごとに変える（毎フレームだとちらついて読めない）
+        const canVector = typeof ctx.beginPath === 'function' && typeof ctx.stroke === 'function';
+        const hasRad = typeof ctx.createRadialGradient === 'function';
 
         for (const c of live) {
             const x = c * TILE_SIZE;
-            // 電極: 床に埋めた頭が1タイルに1つ。段階でランプが変わる
+            const cx = x + TILE_SIZE / 2;
+            const lampOn = active || (warn && this.timer % 6 < 3);
+
+            // 電極: 床に埋めた頭が1タイルに1つ。段階でランプが変わる（PixelCanvas 互換の fillRect）
             ctx.fillStyle = ELECTRIC_FLOOR_ELECTRODE_COLOR;
             ctx.fillRect(x + 4, floorY - 3, TILE_SIZE - 8, 3);
-            ctx.fillStyle = (active || (warn && this.timer % 6 < 3))
+            // 2026年版 左右のセラミック絶縁碍子＆中央放電ノズル（タイル内に厳密に収める）
+            ctx.fillStyle = '#2B3646';
+            ctx.fillRect(x + 2, floorY - 2, 2, 2);
+            ctx.fillRect(x + TILE_SIZE - 4, floorY - 2, 2, 2);
+            ctx.fillStyle = '#9FB4C9';
+            ctx.fillRect(x + 5, floorY - 4, TILE_SIZE - 10, 1);
+
+            ctx.fillStyle = lampOn
                 ? ELECTRIC_FLOOR_ELECTRODE_LAMP : ELECTRIC_FLOOR_ELECTRODE_LAMP_OFF;
-            ctx.fillRect(x + TILE_SIZE / 2 - 1, floorY - 3, 2, 2);
+            ctx.fillRect(cx - 1, floorY - 3, 2, 2);
 
             if (warn) {
                 // 予兆: 低く短い火花が時々飛ぶ。ダメージは無いので、芯の色を薄くして区別する
@@ -157,6 +169,21 @@ export class ElectricFloor {
                     ctx.fillRect(sx, floorY - 5 - k * 3, 1, 2);
                 }
                 ctx.globalAlpha = 1;
+
+                // 2026年版 電極間プレアーク放電（高圧チャージ予兆の細い青白閃光）
+                if (canVector && lampOn) {
+                    const prevComp = ctx.globalCompositeOperation;
+                    ctx.globalCompositeOperation = 'lighter';
+                    const midY = floorY - 5 - hash01(c * 13, frame) * 4;
+                    ctx.strokeStyle = 'rgba(130, 225, 255, 0.75)';
+                    ctx.lineWidth = 1.1;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 3, floorY - 3);
+                    ctx.lineTo(cx, midY);
+                    ctx.lineTo(x + TILE_SIZE - 3, floorY - 3);
+                    ctx.stroke();
+                    ctx.globalCompositeOperation = prevComp;
+                }
             } else if (active) {
                 // 放電: 電極から立ち上がるギザギザの柱。折れ線は fillRect の段々で描く
                 // （tools/render-fortress-scene.mjs の PixelCanvas でも同じ絵になる）
@@ -164,6 +191,7 @@ export class ElectricFloor {
                 ctx.fillStyle = ELECTRIC_FLOOR_GLOW_COLOR;
                 ctx.fillRect(x + 2, floorY - 5, TILE_SIZE - 4, 2);
                 let bx = x + 3 + Math.floor(hash01(c, frame) * (TILE_SIZE - 6));
+                const pts = [{ x: bx + 0.5, y: floorY - 3 }];
                 for (let y = floorY - 4; y > floorY - this.height; y -= 2) {
                     ctx.fillStyle = ELECTRIC_FLOOR_GLOW_COLOR;
                     ctx.fillRect(bx - 2, y, 6, 2);
@@ -171,8 +199,58 @@ export class ElectricFloor {
                     ctx.fillRect(bx, y, 2, 2);
                     ctx.fillStyle = ELECTRIC_FLOOR_CORE_COLOR;   // 芯は1画素だけ白く
                     ctx.fillRect(bx, y, 1, 2);
+                    pts.push({ x: bx + 0.5, y });
                     const step = Math.floor(hash01(c + y, frame) * 3) - 1;   // -1, 0, +1
                     bx = Math.max(x + 1, Math.min(x + TILE_SIZE - 3, bx + step * 2));
+                }
+
+                // 2026年版 HD-2D 高圧プラズマボルト＆床面照り返し（Canvas 2D 環境のみ重ねる）
+                if (canVector && pts.length >= 2) {
+                    const prevComp = ctx.globalCompositeOperation;
+                    ctx.globalCompositeOperation = 'lighter';
+
+                    if (hasRad) {
+                        const baseGlow = ctx.createRadialGradient(cx, floorY - 3, 1, cx, floorY - 3, 10);
+                        baseGlow.addColorStop(0, 'rgba(255, 250, 210, 0.72)');
+                        baseGlow.addColorStop(0.45, 'rgba(95, 215, 255, 0.35)');
+                        baseGlow.addColorStop(1, 'rgba(95, 215, 255, 0)');
+                        ctx.fillStyle = baseGlow;
+                        ctx.beginPath();
+                        ctx.arc(cx, floorY - 3, 10, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    // 1) 外周青白プラズマグロー
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = 'rgba(110, 220, 255, 0.45)';
+                    ctx.lineWidth = 4.2;
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+                    ctx.stroke();
+
+                    // 2) 高圧純白コア放電線
+                    ctx.strokeStyle = 'rgba(255, 255, 245, 0.92)';
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+                    ctx.stroke();
+
+                    // 3) 分岐枝スパーク（1本だけ決定論的に伸ばす）
+                    const branchIdx = Math.min(pts.length - 1, Math.max(1, Math.floor(pts.length * 0.55)));
+                    const bp = pts[branchIdx];
+                    const bDir = hash01(c * 17, frame) < 0.5 ? -1 : 1;
+                    const bxEnd = Math.max(x + 1, Math.min(x + TILE_SIZE - 1, bp.x + bDir * 4.5));
+                    ctx.strokeStyle = 'rgba(180, 240, 255, 0.78)';
+                    ctx.lineWidth = 0.9;
+                    ctx.beginPath();
+                    ctx.moveTo(bp.x, bp.y);
+                    ctx.lineTo(bxEnd, bp.y - 4);
+                    ctx.stroke();
+
+                    ctx.globalCompositeOperation = prevComp;
                 }
             }
         }

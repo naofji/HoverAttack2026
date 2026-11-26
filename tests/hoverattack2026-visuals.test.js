@@ -189,3 +189,75 @@ test('HoverAttack2026: 地雷・爆発・火花・誘導弾・巡航ミサイル
         assert.ok(pCtx.calls.some((c) => c.name === 'fill'), `${proj.constructor.name}: 描画が空`);
     }
 });
+
+test('HoverAttack2026: タレット・要塞バリア・電流床・格納塔・フラッグ・通常弾・反射ビーム・アイテムが2026年表現で描画される', async () => {
+    const { EnemyTurret } = await import('../src/js/entities/EnemyTurret.js');
+    const { FortressBarrier } = await import('../src/js/entities/FortressBarrier.js');
+    const { ElectricFloor, ELECTRIC_PHASE } = await import('../src/js/entities/ElectricFloor.js');
+    const { StorageTower } = await import('../src/js/entities/StorageTower.js');
+    const { Flag } = await import('../src/js/entities/Flag.js');
+    const { PlayerBullet } = await import('../src/js/entities/PlayerBullet.js');
+    const { ReflectBeam } = await import('../src/js/entities/ReflectBeam.js');
+    const { RepairKit } = await import('../src/js/entities/RepairKit.js');
+
+    const fakeGame = {
+        map: { isSolidAtPixel: () => false, isSolidPoint: () => false, slopeHitAlong: () => null, popOutOfRock: () => null, width: 500, height: 500 },
+        enemies: [], enemyBullets: [], particles: [], projectiles: [], missionsCompleted: 6,
+    };
+
+    // タレット（gun / beam 両型）
+    for (const type of ['gun', 'beam']) {
+        const t = new EnemyTurret(fakeGame, 32, 40, false, type);
+        const tCtx = makeFakeCtx();
+        t.draw(tCtx);
+        const fills = tCtx.calls.filter((c) => c.name === 'fill').length;
+        assert.ok(fills >= 10, `EnemyTurret(${type}): 2026年版装甲・砲身ディテールが不足 (${fills})`);
+    }
+
+    // 要塞バリア
+    const barrier = new FortressBarrier(fakeGame, { c: 10, top: 4, bottom: 8 });
+    const bCtx = makeFakeCtx();
+    barrier.draw(bCtx);
+    assert.ok(bCtx.calls.some((c) => c.name === 'createRadialGradient'), 'バリアの接合部プラズマ放電が無い');
+    assert.ok(bCtx.calls.filter((c) => c.name === 'fill').length >= 6, 'バリアの光幕・走査ノードが不足');
+
+    // 電流床（放電状態）
+    const floor = new ElectricFloor({ map: null }, { r: 20, c0: 10, c1: 11 });
+    while (floor.phase !== ELECTRIC_PHASE.ACTIVE) floor.timer++;
+    const eCtx = makeFakeCtx();
+    floor.draw(eCtx);
+    assert.ok(eCtx.calls.some((c) => c.name === 'stroke'), '電流床のプラズマ放電ベクターが無い');
+
+    // 格納塔
+    const tower = new StorageTower(fakeGame, { x: 100, y: 120, kind: 'repair' });
+    const stCtx = makeFakeCtx();
+    tower.draw(stCtx);
+    assert.ok(stCtx.calls.some((c) => c.name === 'fill'), '格納塔の立体グラデーションが無い');
+
+    // フラッグ
+    const flag = new Flag(fakeGame, 100, 100);
+    const flCtx = makeFakeCtx();
+    flag.draw(flCtx);
+    assert.ok(flCtx.calls.some((c) => c.name === 'quadraticCurveTo'), 'フラッグのベジェ波打ち描画が無い');
+
+    // 曳光弾
+    const bullet = new PlayerBullet(fakeGame, 50, 50, 0);
+    const blCtx = makeFakeCtx();
+    bullet.draw(blCtx);
+    assert.ok(blCtx.calls.some((c) => c.name === 'stroke'), '曳光弾のトレーサー尾が無い');
+
+    // 反射ビーム
+    const beam = new ReflectBeam(fakeGame, 40, 40, 0);
+    beam.update();
+    const rbCtx = makeFakeCtx();
+    beam.draw(rbCtx);
+    assert.ok(rbCtx.calls.some((c) => c.name === 'createRadialGradient'), '反射ビームの先端プラズマヘッドが無い');
+    assert.ok(rbCtx.calls.filter((c) => c.name === 'stroke').length >= 5, '反射ビームの多層オーラ＆フィラメントが不足');
+
+    // ピックアップアイテム
+    const kit = new RepairKit(fakeGame, 80, 80);
+    const pkCtx = makeFakeCtx();
+    pkCtx.arcTo = () => {};
+    kit.draw(pkCtx);
+    assert.ok(pkCtx.calls.some((c) => c.name === 'stroke'), 'ピックアップの金属ベゼル枠が無い');
+});

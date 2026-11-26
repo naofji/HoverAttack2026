@@ -156,11 +156,31 @@ export class PickupItem {
 
         const x = Math.round(this.x);
         const y = Math.round(this.y);
+        const S = ITEM_SIZE;
         const pulse = 0.5 + 0.5 * Math.sin(this.frameCounter * this.pulseSpeed);
 
         ctx.save();
 
-        // 外側のグロー（脈打たせて「拾えるもの」だと分かるようにする）
+        // 1) 2026年版 ソフトな発光オーラ（床面反射・拾得視認性を強化）
+        if (typeof ctx.createRadialGradient === 'function') {
+            const prevComp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            const cx = x + S / 2;
+            const cy = y + S / 2;
+            const auraR = S * (0.85 + pulse * 0.25);
+            const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, auraR);
+            aura.addColorStop(0, this.glowColor);
+            aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.globalAlpha = 0.22 + pulse * 0.16;
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = prevComp;
+        }
+
+        // 2) 外側のグロー＋本体ケース（脈打たせて「拾えるもの」だと分かるようにする）
         ctx.shadowBlur = 8 + pulse * 10;
         ctx.shadowColor = this.glowColor;
 
@@ -168,8 +188,41 @@ export class PickupItem {
         this._traceRoundedBody(ctx, x, y);
         ctx.fill();
 
-        // アイコンはグローを乗せない（本体の発光でにじむと形が読めない）
+        // アイコンと細部はグローを乗せない（本体の発光でにじむと形が読めない）
         ctx.shadowBlur = 0;
+
+        // 3) 2026年版 軍用サプライポッドの立体シェーディング・ガラス光沢・金属ベゼル
+        if (typeof ctx.createLinearGradient === 'function') {
+            const caseGrad = ctx.createLinearGradient(x, y, x, y + S);
+            caseGrad.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+            caseGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.0)');
+            caseGrad.addColorStop(1, 'rgba(6, 12, 22, 0.44)');
+            ctx.fillStyle = caseGrad;
+            this._traceRoundedBody(ctx, x, y);
+            ctx.fill();
+        }
+        // 斜めガラスハイライト（左上コーナー）
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+        ctx.beginPath();
+        ctx.moveTo(x + 2.5, y + 1.5);
+        ctx.lineTo(x + S - 4, y + 1.5);
+        ctx.lineTo(x + 2.5, y + S * 0.55);
+        ctx.closePath();
+        ctx.fill();
+
+        // 暗色金属ベゼル外縁
+        ctx.strokeStyle = 'rgba(12, 20, 32, 0.72)';
+        ctx.lineWidth = 1.2;
+        this._traceRoundedBody(ctx, x + 0.4, y + 0.4);
+        ctx.stroke();
+
+        // 四隅の精密コーナーブラケット（白い点アクセント）
+        ctx.fillStyle = 'rgba(240, 250, 255, 0.65)';
+        ctx.fillRect(x + 2, y + 2, 1.5, 1.5);
+        ctx.fillRect(x + S - 3.5, y + 2, 1.5, 1.5);
+        ctx.fillRect(x + 2, y + S - 3.5, 1.5, 1.5);
+        ctx.fillRect(x + S - 3.5, y + S - 3.5, 1.5, 1.5);
+
         this.drawIcon(ctx, x, y, pulse);
 
         ctx.restore();

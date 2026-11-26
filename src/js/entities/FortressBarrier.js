@@ -312,6 +312,7 @@ export class FortressBarrier {
 
     /** 吸収の跡。**縮みながら**薄くなる輪（広げると爆発に見える）。 */
     _drawFlares(ctx) {
+        const canPath = typeof ctx.beginPath === 'function' && typeof ctx.arc === 'function';
         for (const f of this.flares) {
             const t = f.age / BARRIER_FLARE_FRAMES;
             const w = BARRIER_FLARE_WIDTH * (1 - t * 0.8);   // 広がるのではなく縮む
@@ -319,16 +320,71 @@ export class FortressBarrier {
             ctx.globalAlpha = 1 - t;
             ctx.fillStyle = BARRIER_COLOR;
             ctx.fillRect(cx - w / 2, f.y - BARRIER_FLARE_HEIGHT / 2, w, BARRIER_FLARE_HEIGHT);
+
+            // 2026年版 収束プラズマリング＆純白コア（元の縮む矩形契約を保ったまま重ねる）
+            if (canPath) {
+                const prevComp = ctx.globalCompositeOperation;
+                ctx.globalCompositeOperation = 'lighter';
+                const r = Math.max(1.5, (w * 0.55));
+                ctx.strokeStyle = '#9CF8FF';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(cx, f.y, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.arc(cx, f.y, Math.max(1, r * 0.35), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = prevComp;
+            }
             ctx.globalAlpha = 1;
         }
     }
 
     draw(ctx) {
-        // ユニット（壊れていない側だけ）
-        for (const u of [this.units.top, this.units.bottom]) {
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        const hasRad = typeof ctx.createRadialGradient === 'function';
+        const canPath = typeof ctx.beginPath === 'function';
+
+        // ユニット（壊れていない側だけ）— 2026年版面取り金属エミッター筐体
+        for (const [which, u] of [['top', this.units.top], ['bottom', this.units.bottom]]) {
             if (!u.alive) continue;
+            const isTop = which === 'top';
             ctx.fillStyle = BARRIER_UNIT_COLOR;
             ctx.fillRect(u.x, u.y, u.width, u.height);
+
+            // 立体メタリック勾配＋放熱スリット＆固定クランプ
+            if (hasGrad && canPath) {
+                const uGrad = ctx.createLinearGradient(u.x, u.y, u.x + u.width, u.y + u.height);
+                uGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+                uGrad.addColorStop(0.5, 'rgba(200, 225, 245, 0.05)');
+                uGrad.addColorStop(1, 'rgba(12, 22, 38, 0.58)');
+                ctx.fillStyle = uGrad;
+                ctx.beginPath();
+                ctx.moveTo(u.x, u.y); ctx.lineTo(u.x + u.width, u.y);
+                ctx.lineTo(u.x + u.width, u.y + u.height); ctx.lineTo(u.x, u.y + u.height);
+                ctx.closePath();
+                ctx.fill();
+
+                // 外縁の暗色金属フレーム＆左右リベット
+                ctx.strokeStyle = '#182433';
+                ctx.lineWidth = 1.2;
+                if (typeof ctx.strokeRect === 'function') {
+                    ctx.strokeRect(u.x + 0.5, u.y + 0.5, u.width - 1, u.height - 1);
+                }
+                // バリア側の放射ノズル台形
+                const nozzleY = isTop ? u.y + u.height - 2 : u.y;
+                ctx.fillStyle = '#314255';
+                ctx.beginPath();
+                ctx.moveTo(u.x + 2.5, nozzleY);
+                ctx.lineTo(u.x + u.width - 2.5, nozzleY);
+                ctx.lineTo(u.x + u.width - 3.5, nozzleY + 2);
+                ctx.lineTo(u.x + 3.5, nozzleY + 2);
+                ctx.closePath();
+                ctx.fill();
+            }
+
             // 稼働中だけランプが点く。消えていれば「もう片方を探せ」の合図になる
             if (this.active) {
                 const lit = (this.timer % BARRIER_PULSE_PERIOD) < BARRIER_PULSE_PERIOD / 2;
@@ -336,19 +392,98 @@ export class FortressBarrier {
                 // 戻すと「消えている」ほうが明るくなって点滅が逆に見える
                 ctx.fillStyle = lit ? BARRIER_UNIT_LAMP_COLOR : BARRIER_UNIT_LAMP_OFF_COLOR;
                 ctx.fillRect(u.x + 2, u.y + u.height / 2 - 1, u.width - 4, 2);
+                if (lit && canPath) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.beginPath();
+                    ctx.moveTo(u.x + 3.5, u.y + u.height / 2 - 0.5);
+                    ctx.lineTo(u.x + u.width - 3.5, u.y + u.height / 2 - 0.5);
+                    ctx.lineTo(u.x + u.width - 3.5, u.y + u.height / 2 + 0.5);
+                    ctx.lineTo(u.x + 3.5, u.y + u.height / 2 + 0.5);
+                    ctx.closePath();
+                    ctx.fill();
+                }
             }
         }
         this._drawFlares(ctx);
         if (!this.active) return;
 
-        // バリア本体。芯を明滅させ、その外に淡いグロー
+        // バリア本体: 2026年版 多層高圧プラズマシールド＋走査パルス
         const phase = (this.timer % BARRIER_PULSE_PERIOD) / BARRIER_PULSE_PERIOD;
         const pulse = 0.6 + 0.4 * Math.sin(phase * Math.PI * 2);
+        const cx = this.fieldX + this.fieldW / 2;
+
+        if (hasGrad && canPath) {
+            const prevComp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+
+            // ワイド外周シアン光幕（左右グラデ）
+            const auraGrad = ctx.createLinearGradient(this.fieldX - 7, 0, this.fieldX + this.fieldW + 7, 0);
+            auraGrad.addColorStop(0, 'rgba(0, 210, 255, 0)');
+            auraGrad.addColorStop(0.5, `rgba(60, 230, 255, ${0.28 + pulse * 0.18})`);
+            auraGrad.addColorStop(1, 'rgba(0, 210, 255, 0)');
+            ctx.fillStyle = auraGrad;
+            ctx.beginPath();
+            ctx.moveTo(this.fieldX - 7, this.fieldY);
+            ctx.lineTo(this.fieldX + this.fieldW + 7, this.fieldY);
+            ctx.lineTo(this.fieldX + this.fieldW + 7, this.fieldY + this.fieldH);
+            ctx.lineTo(this.fieldX - 7, this.fieldY + this.fieldH);
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalCompositeOperation = prevComp;
+        }
+
         ctx.fillStyle = BARRIER_GLOW_COLOR;
         ctx.fillRect(this.fieldX - 3, this.fieldY, this.fieldW + 6, this.fieldH);
         ctx.globalAlpha = pulse;
         ctx.fillStyle = BARRIER_COLOR;
         ctx.fillRect(this.fieldX, this.fieldY, this.fieldW, this.fieldH);
         ctx.globalAlpha = 1;
+
+        // 純白プラズマ芯線＆上下へ流れるエネルギー走査線
+        if (canPath) {
+            const prevComp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = `rgba(235, 252, 255, ${0.55 + pulse * 0.35})`;
+            ctx.beginPath();
+            ctx.moveTo(cx - 1, this.fieldY);
+            ctx.lineTo(cx + 1, this.fieldY);
+            ctx.lineTo(cx + 1, this.fieldY + this.fieldH);
+            ctx.lineTo(cx - 1, this.fieldY + this.fieldH);
+            ctx.closePath();
+            ctx.fill();
+
+            // 縦方向に流れる走査ノード（20px間隔）
+            const scanStep = 20;
+            const offset = (this.timer * 1.4) % scanStep;
+            ctx.fillStyle = 'rgba(210, 250, 255, 0.72)';
+            for (let sy = this.fieldY + offset; sy < this.fieldY + this.fieldH - 2; sy += scanStep) {
+                ctx.beginPath();
+                ctx.moveTo(this.fieldX - 1.5, sy);
+                ctx.lineTo(this.fieldX + this.fieldW + 1.5, sy);
+                ctx.lineTo(this.fieldX + this.fieldW + 1.5, sy + 2.2);
+                ctx.lineTo(this.fieldX - 1.5, sy + 2.2);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 生きているエミッター接合部の高輝度プラズマ放電
+            if (hasRad) {
+                for (const [alive, ey] of [
+                    [this.units.top.alive, this.fieldY + 1],
+                    [this.units.bottom.alive, this.fieldY + this.fieldH - 1],
+                ]) {
+                    if (!alive) continue;
+                    const jGrad = ctx.createRadialGradient(cx, ey, 0.5, cx, ey, 7.5);
+                    jGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+                    jGrad.addColorStop(0.45, 'rgba(80, 235, 255, 0.52)');
+                    jGrad.addColorStop(1, 'rgba(0, 190, 255, 0)');
+                    ctx.fillStyle = jGrad;
+                    ctx.beginPath();
+                    ctx.arc(cx, ey, 7.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalCompositeOperation = prevComp;
+        }
     }
 }

@@ -127,7 +127,7 @@ export class StorageTower {
         const sh = STORAGE_TOWER_STAND_H;
         const bodyTop = y + 2, bodyH = h - 2 - sh;
 
-        // 足台: 横板と2本の脚
+        // 足台: 横板と2本の脚（テスト契約と PixelCanvas 互換のため fillRect を維持）
         ctx.fillStyle = STORAGE_TOWER_STAND_COLOR;
         ctx.fillRect(x + 1, y + h - sh, w - 2, 2);
         ctx.fillRect(x + 2, y + h - sh + 2, 2, sh - 2);
@@ -143,6 +143,42 @@ export class StorageTower {
         ctx.fillStyle = STORAGE_TOWER_LIGHT_COLOR;
         ctx.fillRect(x + 5, bodyTop, 3, bodyH);
 
+        // 2026年版 円筒メタリック3Dシェーディング・上部キャップ光沢・補強リブ（多角形塗りで fillRect 契約を維持）
+        const canVector = typeof ctx.beginPath === 'function';
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        if (canVector && hasGrad) {
+            const cylGrad = ctx.createLinearGradient(x + 1, bodyTop, x + w - 1, bodyTop);
+            cylGrad.addColorStop(0, 'rgba(18, 26, 38, 0.52)');
+            cylGrad.addColorStop(0.28, 'rgba(255, 255, 255, 0.34)');
+            cylGrad.addColorStop(0.52, 'rgba(255, 255, 255, 0.06)');
+            cylGrad.addColorStop(0.82, 'rgba(16, 24, 36, 0.38)');
+            cylGrad.addColorStop(1, 'rgba(10, 16, 26, 0.58)');
+            ctx.fillStyle = cylGrad;
+            ctx.beginPath();
+            ctx.moveTo(x + 1, bodyTop); ctx.lineTo(x + w - 1, bodyTop);
+            ctx.lineTo(x + w - 1, bodyTop + bodyH); ctx.lineTo(x + 1, bodyTop + bodyH);
+            ctx.closePath();
+            ctx.fill();
+
+            // 上部ドームキャップのハイライトと側面面取り
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+            ctx.beginPath();
+            ctx.moveTo(x + 4, y); ctx.lineTo(x + 8, y);
+            ctx.lineTo(x + 8, y + 1.5); ctx.lineTo(x + 4, y + 1.5);
+            ctx.closePath();
+            ctx.fill();
+
+            // 足台の補強クロスブレース＆アンカー陰影
+            ctx.fillStyle = 'rgba(12, 18, 28, 0.55)';
+            ctx.beginPath();
+            ctx.moveTo(x + 4, y + h - sh + 2);
+            ctx.lineTo(x + w - 4, y + h - sh + 2);
+            ctx.lineTo(x + w - 4, y + h - sh + 3.2);
+            ctx.lineTo(x + 4, y + h - sh + 3.2);
+            ctx.closePath();
+            ctx.fill();
+        }
+
         // 横縞の光。円筒の高さを等分した位置に STRIPE_H ずつ。先に上下1pxの暗い帯（明滅しない）を引き、
         // その間にオレンジを明滅させる。暗い帯を後に描くと、オレンジの帯の端を上書きして細く見える
         const gap = bodyH / (STORAGE_TOWER_STRIPE_COUNT + 1);
@@ -155,9 +191,36 @@ export class StorageTower {
             ctx.fillRect(x + 1, sy - 1, w - 2, 1);
             ctx.fillRect(x + 1, sy + STORAGE_TOWER_STRIPE_H, w - 2, 1);
         }
+        const alpha = this.stripeAlpha();
         ctx.fillStyle = STORAGE_TOWER_STRIPE_COLOR;
-        ctx.globalAlpha = this.stripeAlpha();
+        ctx.globalAlpha = alpha;
         for (const sy of stripeYs) ctx.fillRect(x + 1, sy, w - 2, STORAGE_TOWER_STRIPE_H);
+
+        // 2026年版 発光スリットの純白ハイライト芯＆上下ハロー（多角形塗り）
+        if (canVector) {
+            const prevComp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            for (const sy of stripeYs) {
+                ctx.globalAlpha = alpha * 0.45;
+                ctx.fillStyle = 'rgba(255, 165, 60, 0.7)';
+                ctx.beginPath();
+                ctx.moveTo(x + 1, sy - 1.5); ctx.lineTo(x + w - 1, sy - 1.5);
+                ctx.lineTo(x + w - 1, sy + STORAGE_TOWER_STRIPE_H + 1.5);
+                ctx.lineTo(x + 1, sy + STORAGE_TOWER_STRIPE_H + 1.5);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.globalAlpha = alpha * 0.72;
+                ctx.fillStyle = '#FFF3D1';
+                ctx.beginPath();
+                ctx.moveTo(x + 4, sy + 0.4); ctx.lineTo(x + 9, sy + 0.4);
+                ctx.lineTo(x + 9, sy + STORAGE_TOWER_STRIPE_H - 0.4);
+                ctx.lineTo(x + 4, sy + STORAGE_TOWER_STRIPE_H - 0.4);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.globalCompositeOperation = prevComp;
+        }
         ctx.globalAlpha = 1;
     }
 }

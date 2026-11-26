@@ -152,14 +152,29 @@ export class ReflectBeam {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // 外周（暗紫）→ 中間 → 芯（白っぽい紫）の順に重ねる。3回なぞるだけで
-        // 断面のグラデーションに見える。節ごとに描くので折れ点でも途切れない。
+        // 1) 2026年版 加算合成の広域パープルプラズマオーラ
+        const prevComp = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        for (const seg of segs) {
+            const lifeRatio = seg.life / REFLECT_BEAM_SEGMENT_LIFE;
+            ctx.globalAlpha = lifeRatio * 0.34;
+            ctx.strokeStyle = '#B86BFF';
+            ctx.lineWidth = REFLECT_BEAM_WIDTH + 9;
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.stroke();
+        }
+        ctx.globalCompositeOperation = prevComp;
+
+        // 2) 外周（暗紫）→ 中間 → 芯（白っぽい紫）＋極細純白フィラメントの多層描写。
         // 節ごとに globalAlpha を寿命に応じて下げ、古い節ほど薄くする
         // （唐突に消えず、後ろからぼやけながら消えていくように）
         const passes = [
             { color: COLOR_REFLECT_BEAM_EDGE, width: REFLECT_BEAM_WIDTH + 4 },
             { color: COLOR_REFLECT_BEAM_MID, width: REFLECT_BEAM_WIDTH },
-            { color: COLOR_REFLECT_BEAM_CORE, width: Math.max(1, REFLECT_BEAM_WIDTH * 0.4) },
+            { color: COLOR_REFLECT_BEAM_CORE, width: Math.max(1, REFLECT_BEAM_WIDTH * 0.45) },
+            { color: '#FFFFFF', width: Math.max(0.8, REFLECT_BEAM_WIDTH * 0.2) },
         ];
         for (const seg of segs) {
             ctx.globalAlpha = seg.life / REFLECT_BEAM_SEGMENT_LIFE;
@@ -172,6 +187,47 @@ export class ReflectBeam {
                 ctx.stroke();
             }
         }
+
+        // 3) 2026年版 反射折れ点ノード光点＆先端プラズマヘッド閃光
+        ctx.globalCompositeOperation = 'lighter';
+        if (typeof ctx.createRadialGradient === 'function') {
+            // 反射角（隣接節の傾きが変わった接合点）にプラズマ節点を光らせる
+            for (let i = 0; i + 1 < segs.length; i++) {
+                const a = segs[i];
+                const b = segs[i + 1];
+                const d1x = a.x2 - a.x1, d1y = a.y2 - a.y1;
+                const d2x = b.x2 - b.x1, d2y = b.y2 - b.y1;
+                const cross = Math.abs(d1x * d2y - d1y * d2x);
+                if (cross > 0.5) {
+                    const ratio = b.life / REFLECT_BEAM_SEGMENT_LIFE;
+                    const nr = 5.5 * ratio + 1.5;
+                    const nGrad = ctx.createRadialGradient(a.x1, a.y1, 0.3, a.x1, a.y1, nr);
+                    nGrad.addColorStop(0, `rgba(255, 245, 255, ${0.88 * ratio})`);
+                    nGrad.addColorStop(0.5, `rgba(195, 110, 255, ${0.48 * ratio})`);
+                    nGrad.addColorStop(1, 'rgba(130, 40, 220, 0)');
+                    ctx.globalAlpha = 1;
+                    ctx.fillStyle = nGrad;
+                    ctx.beginPath();
+                    ctx.arc(a.x1, a.y1, nr, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 飛行中の先端ヘッド（spent になると収束して消える）
+            if (!this.spent) {
+                const headR = REFLECT_BEAM_WIDTH * 1.9;
+                const hGrad = ctx.createRadialGradient(this.x, this.y, 0.5, this.x, this.y, headR);
+                hGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+                hGrad.addColorStop(0.4, 'rgba(225, 155, 255, 0.72)');
+                hGrad.addColorStop(1, 'rgba(140, 45, 240, 0)');
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = hGrad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, headR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.globalCompositeOperation = prevComp;
 
         // 戻し忘れると以降の描画が全部薄くなる
         ctx.globalAlpha = 1;

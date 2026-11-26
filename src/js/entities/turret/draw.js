@@ -174,33 +174,114 @@ export const TurretDraw = {
             this._drawChargeRings(ctx);
         }
 
-        // --- Draw Base（ベース矩形＋2026年版面取り装甲カバー＆アンカーボルト） ---
+        // --- Draw Base（ベース矩形＋2026年版ボトムズ風傾斜装甲マウント・油圧ストラット・ハザード帯） ---
         const hasGrad = typeof ctx.createLinearGradient === 'function';
+        const hasRad = typeof ctx.createRadialGradient === 'function';
+        const isBeam = Boolean(this.spec.lampColors);
         ctx.fillStyle = colors.base;
-        ctx.strokeStyle = '#182230';
+        ctx.strokeStyle = '#141D28';
         ctx.lineWidth = 2;
 
         if (this.isCeilingMounted) {
+            // 基本の土台矩形（テスト契約の firstBodyFill を維持）
             ctx.fillRect(-10, -12, 20, 8);
             ctx.strokeRect(-10, -12, 20, 8);
             ctx.fillRect(-4, -4, 8, 4);
-            // 面取り装甲ハイライト＆ボルト
-            ctx.fillStyle = 'rgba(220, 240, 255, 0.34)';
+
+            // 台座の立体メタリック勾配＋傾斜装甲スカート（多角形塗りで fillRect 契約を乱さない）
+            if (hasGrad) {
+                const baseGrad = ctx.createLinearGradient(-11, -12, 11, -4);
+                baseGrad.addColorStop(0, 'rgba(225, 240, 255, 0.32)');
+                baseGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+                baseGrad.addColorStop(1, 'rgba(8, 14, 24, 0.56)');
+                ctx.fillStyle = baseGrad;
+                ctx.beginPath();
+                ctx.moveTo(-11, -12); ctx.lineTo(11, -12);
+                ctx.lineTo(9.5, -4); ctx.lineTo(-9.5, -4);
+                ctx.closePath();
+                ctx.fill();
+            }
+            // 天井アンカーフランジ＆警戒アクセント帯
+            ctx.fillStyle = isBeam ? 'rgba(165, 110, 255, 0.45)' : 'rgba(235, 178, 42, 0.52)';
             ctx.beginPath();
-            ctx.moveTo(-9, -11); ctx.lineTo(9, -11);
-            ctx.lineTo(7, -8.5); ctx.lineTo(-7, -8.5);
+            ctx.moveTo(-8.5, -11.5); ctx.lineTo(8.5, -11.5);
+            ctx.lineTo(8, -10); ctx.lineTo(-8, -10);
             ctx.closePath();
             ctx.fill();
+            // 左右の油圧支持ストラット
+            ctx.fillStyle = '#253140';
+            ctx.beginPath();
+            ctx.moveTo(-7.5, -4); ctx.lineTo(-5.5, -4); ctx.lineTo(-3.5, -0.5); ctx.lineTo(-5.2, -0.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(7.5, -4); ctx.lineTo(5.5, -4); ctx.lineTo(3.5, -0.5); ctx.lineTo(5.2, -0.5);
+            ctx.closePath();
+            ctx.fill();
+            // 面取りハイライト＆アンカーボルト
+            ctx.fillStyle = 'rgba(225, 242, 255, 0.42)';
+            ctx.beginPath();
+            ctx.moveTo(-9, -9.5); ctx.lineTo(9, -9.5);
+            ctx.lineTo(7.5, -7.8); ctx.lineTo(-7.5, -7.8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#0E1520';
+            for (const bx of [-7.5, 7.5]) {
+                ctx.beginPath();
+                ctx.moveTo(bx - 1, -7.2); ctx.lineTo(bx + 1, -7.2);
+                ctx.lineTo(bx + 1, -5.2); ctx.lineTo(bx - 1, -5.2);
+                ctx.closePath();
+                ctx.fill();
+            }
         } else {
             ctx.fillRect(-10, 4, 20, 8);
             ctx.strokeRect(-10, 4, 20, 8);
             ctx.fillRect(-4, 0, 8, 4);
-            ctx.fillStyle = 'rgba(220, 240, 255, 0.34)';
+
+            if (hasGrad) {
+                const baseGrad = ctx.createLinearGradient(-11, 4, 11, 12);
+                baseGrad.addColorStop(0, 'rgba(225, 240, 255, 0.34)');
+                baseGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+                baseGrad.addColorStop(1, 'rgba(8, 14, 24, 0.56)');
+                ctx.fillStyle = baseGrad;
+                ctx.beginPath();
+                ctx.moveTo(-9.5, 4); ctx.lineTo(9.5, 4);
+                ctx.lineTo(11, 12); ctx.lineTo(-11, 12);
+                ctx.closePath();
+                ctx.fill();
+            }
+            // 床アンカー警戒帯
+            ctx.fillStyle = isBeam ? 'rgba(165, 110, 255, 0.45)' : 'rgba(235, 178, 42, 0.52)';
             ctx.beginPath();
-            ctx.moveTo(-7, 5); ctx.lineTo(7, 5);
-            ctx.lineTo(9, 7.5); ctx.lineTo(-9, 7.5);
+            ctx.moveTo(-8, 10); ctx.lineTo(8, 10);
+            ctx.lineTo(8.5, 11.5); ctx.lineTo(-8.5, 11.5);
             ctx.closePath();
             ctx.fill();
+            // 左右の油圧ダンパーストラット
+            ctx.fillStyle = '#253140';
+            ctx.beginPath();
+            ctx.moveTo(-7.5, 4); ctx.lineTo(-5.5, 4); ctx.lineTo(-3.5, 0.5); ctx.lineTo(-5.2, 0.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(7.5, 4); ctx.lineTo(5.5, 4); ctx.lineTo(3.5, 0.5); ctx.lineTo(5.2, 0.5);
+            ctx.closePath();
+            ctx.fill();
+            // 上面面取りハイライト＆アンカーボルト
+            ctx.fillStyle = 'rgba(225, 242, 255, 0.42)';
+            ctx.beginPath();
+            ctx.moveTo(-7.5, 4.8); ctx.lineTo(7.5, 4.8);
+            ctx.lineTo(9, 6.6); ctx.lineTo(-9, 6.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#0E1520';
+            for (const bx of [-7.5, 7.5]) {
+                ctx.beginPath();
+                ctx.moveTo(bx - 1, 7.2); ctx.lineTo(bx + 1, 7.2);
+                ctx.lineTo(bx + 1, 9.2); ctx.lineTo(bx - 1, 9.2);
+                ctx.closePath();
+                ctx.fill();
+            }
         }
 
         // --- Draw Rotating Turret Head ---
@@ -213,18 +294,95 @@ export const TurretDraw = {
         ctx.fillRect(BARREL_BASE, -barrelHalf, barrelLength, barrelHalf * 2);
         ctx.strokeRect(BARREL_BASE, -barrelHalf, barrelLength, barrelHalf * 2);
 
-        // 2026年版 砲身メタリックハイライト（多角形塗りなので色別fillRectテストに影響しない）
+        // 2026年版 砲身円筒メタリックシェーディング（多角形塗りなので色別fillRectテストに影響しない）
         if (hasGrad) {
             const bGrad = ctx.createLinearGradient(0, -barrelHalf, 0, barrelHalf);
-            bGrad.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
-            bGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-            bGrad.addColorStop(1, 'rgba(8, 16, 28, 0.45)');
+            bGrad.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
+            bGrad.addColorStop(0.35, 'rgba(220, 238, 255, 0.14)');
+            bGrad.addColorStop(0.65, 'rgba(15, 22, 34, 0.12)');
+            bGrad.addColorStop(1, 'rgba(6, 12, 22, 0.56)');
             ctx.fillStyle = bGrad;
             ctx.beginPath();
             ctx.moveTo(BARREL_BASE, -barrelHalf);
             ctx.lineTo(BARREL_BASE + barrelLength, -barrelHalf);
             ctx.lineTo(BARREL_BASE + barrelLength, barrelHalf);
             ctx.lineTo(BARREL_BASE, barrelHalf);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        if (!isBeam) {
+            // gun 型: ボトムズ重機関砲風の放熱ジャケット・大型マズルブレーキ・光学センサーポッド
+            const muzzleX = BARREL_BASE + barrelLength;
+            // 砲身付け根の装甲ブリーチ＆上部照準センサー
+            ctx.fillStyle = '#384654';
+            ctx.beginPath();
+            ctx.moveTo(BARREL_BASE, -barrelHalf - 1.5);
+            ctx.lineTo(BARREL_BASE + 5.5, -barrelHalf - 1.5);
+            ctx.lineTo(BARREL_BASE + 6.5, -barrelHalf);
+            ctx.lineTo(BARREL_BASE, -barrelHalf);
+            ctx.closePath();
+            ctx.fill();
+            // センサーレンズ（連射中は赤く光る）
+            ctx.fillStyle = this.state === 'bursting' ? '#FF4433' : '#4EE6FF';
+            ctx.beginPath();
+            ctx.moveTo(BARREL_BASE + 4.4, -barrelHalf - 1.2);
+            ctx.lineTo(BARREL_BASE + 5.8, -barrelHalf - 1.2);
+            ctx.lineTo(BARREL_BASE + 5.8, -barrelHalf - 0.1);
+            ctx.lineTo(BARREL_BASE + 4.4, -barrelHalf - 0.1);
+            ctx.closePath();
+            ctx.fill();
+            // バレルジャケットの冷却スリット孔
+            ctx.fillStyle = 'rgba(12, 18, 28, 0.72)';
+            for (let s = 0; s < 3; s++) {
+                const sx = BARREL_BASE + 4.5 + s * 2.5;
+                if (sx + 1.4 > muzzleX - 2.5) break;
+                ctx.beginPath();
+                ctx.moveTo(sx, -0.8); ctx.lineTo(sx + 1.3, -0.8);
+                ctx.lineTo(sx + 1.3, 0.8); ctx.lineTo(sx, 0.8);
+                ctx.closePath();
+                ctx.fill();
+            }
+            // 角型マズルブレーキ（制退器）
+            ctx.fillStyle = '#2B3746';
+            ctx.beginPath();
+            ctx.moveTo(muzzleX - 2.6, -barrelHalf - 1.1);
+            ctx.lineTo(muzzleX + 1.0, -barrelHalf - 1.1);
+            ctx.lineTo(muzzleX + 1.0, barrelHalf + 1.1);
+            ctx.lineTo(muzzleX - 2.6, barrelHalf + 1.1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(220, 238, 255, 0.45)';
+            ctx.beginPath();
+            ctx.moveTo(muzzleX - 2.3, -barrelHalf - 0.8);
+            ctx.lineTo(muzzleX + 0.7, -barrelHalf - 0.8);
+            ctx.lineTo(muzzleX + 0.7, -barrelHalf + 0.2);
+            ctx.lineTo(muzzleX - 2.3, -barrelHalf + 0.2);
+            ctx.closePath();
+            ctx.fill();
+            // 連射時の微弱な砲口オレンジフラッシュ（反動がある直後だけ光らせる）
+            if (this.recoil > 0.6 && hasRad) {
+                const gFlash = ctx.createRadialGradient(muzzleX + 1, 0, 0, muzzleX + 1, 0, 5.5);
+                gFlash.addColorStop(0, 'rgba(255, 255, 230, 0.95)');
+                gFlash.addColorStop(0.45, 'rgba(255, 185, 50, 0.65)');
+                gFlash.addColorStop(1, 'rgba(255, 110, 20, 0)');
+                ctx.fillStyle = gFlash;
+                ctx.beginPath();
+                ctx.moveTo(muzzleX - 1, -5.5);
+                ctx.lineTo(muzzleX + 6.5, 0);
+                ctx.lineTo(muzzleX - 1, 5.5);
+                ctx.closePath();
+                ctx.fill();
+            }
+        } else {
+            // beam 型: 導波管の上下ガイドレールと中央プラズマスリット
+            const progress = this._beamChargeProgress();
+            ctx.fillStyle = `rgba(195, 125, 255, ${0.22 + progress * 0.58})`;
+            ctx.beginPath();
+            ctx.moveTo(BARREL_BASE + 1, -1.1);
+            ctx.lineTo(BARREL_BASE + barrelLength - 2, -1.1);
+            ctx.lineTo(BARREL_BASE + barrelLength - 2, 1.1);
+            ctx.lineTo(BARREL_BASE + 1, 1.1);
             ctx.closePath();
             ctx.fill();
         }
@@ -239,6 +397,18 @@ export const TurretDraw = {
                 ctx.fillRect(fx - fins.width / 2, -fins.halfHeight, fins.width, fins.halfHeight * 2);
                 ctx.strokeRect(fx - fins.width / 2, -fins.halfHeight, fins.width, fins.halfHeight * 2);
             }
+            // フィンの金属エッジハイライト（多角形塗りで COLOR_BEAM_CANNON_FIN の fillRect 数を変えない）
+            ctx.fillStyle = 'rgba(235, 245, 255, 0.48)';
+            for (let i = 0; i < fins.count; i++) {
+                const fx = BARREL_BASE + barrelLength * (i + 1) / (fins.count + 1);
+                ctx.beginPath();
+                ctx.moveTo(fx - fins.width / 2, -fins.halfHeight);
+                ctx.lineTo(fx + fins.width / 2, -fins.halfHeight);
+                ctx.lineTo(fx + fins.width / 2, -fins.halfHeight + 2.2);
+                ctx.lineTo(fx - fins.width / 2, -fins.halfHeight + 2.2);
+                ctx.closePath();
+                ctx.fill();
+            }
             ctx.lineWidth = 2;
         }
 
@@ -249,34 +419,61 @@ export const TurretDraw = {
             ctx.fillStyle = colors.pivot;
             ctx.fillRect(ex, -emitter.halfHeight, emitter.length, emitter.halfHeight * 2);
             ctx.strokeRect(ex, -emitter.halfHeight, emitter.length, emitter.halfHeight * 2);
-            // 砲口プラズマスリット（多角形塗り）
-            ctx.fillStyle = 'rgba(185, 110, 255, 0.72)';
+            // 放射器の立体ハイライト＋チャージ連動プラズマ収束スリット（多角形塗り）
+            const charge = isBeam ? this._beamChargeProgress() : 0;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
             ctx.beginPath();
-            ctx.moveTo(ex + emitter.length - 1.5, -emitter.halfHeight + 1);
-            ctx.lineTo(ex + emitter.length + 0.5, -emitter.halfHeight + 1.5);
-            ctx.lineTo(ex + emitter.length + 0.5, emitter.halfHeight - 1.5);
-            ctx.lineTo(ex + emitter.length - 1.5, emitter.halfHeight - 1);
+            ctx.moveTo(ex, -emitter.halfHeight);
+            ctx.lineTo(ex + emitter.length, -emitter.halfHeight);
+            ctx.lineTo(ex + emitter.length, -emitter.halfHeight + 2.5);
+            ctx.lineTo(ex, -emitter.halfHeight + 2.5);
             ctx.closePath();
             ctx.fill();
+            ctx.fillStyle = `rgba(205, 130, 255, ${0.42 + charge * 0.55})`;
+            ctx.beginPath();
+            ctx.moveTo(ex + emitter.length - 1.4, -emitter.halfHeight + 1.2);
+            ctx.lineTo(ex + emitter.length + 0.8, -emitter.halfHeight + 2.0);
+            ctx.lineTo(ex + emitter.length + 0.8, emitter.halfHeight - 2.0);
+            ctx.lineTo(ex + emitter.length - 1.4, emitter.halfHeight - 1.2);
+            ctx.closePath();
+            ctx.fill();
+            if (charge > 0.55) {
+                ctx.fillStyle = `rgba(255, 240, 255, ${(charge - 0.55) * 1.6})`;
+                ctx.beginPath();
+                ctx.moveTo(ex + emitter.length - 0.6, -2.2);
+                ctx.lineTo(ex + emitter.length + 1.2, 0);
+                ctx.lineTo(ex + emitter.length - 0.6, 2.2);
+                ctx.closePath();
+                ctx.fill();
+            }
         }
 
-        // Main pivot body (Circle) + 2026年版球面メタリックシェーディング
+        // Main pivot body (Circle) + 2026年版ボトムズ鋳造鋼ドーム＆リベット
         ctx.beginPath();
         ctx.arc(0, 0, 8, 0, Math.PI * 2);
         ctx.fillStyle = colors.pivot;
         ctx.fill();
         ctx.stroke();
 
-        if (typeof ctx.createRadialGradient === 'function') {
-            const pGrad = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, 8);
-            pGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-            pGrad.addColorStop(0.6, 'rgba(255, 255, 255, 0.0)');
-            pGrad.addColorStop(1, 'rgba(10, 18, 32, 0.45)');
+        if (hasRad) {
+            const pGrad = ctx.createRadialGradient(-2.6, -2.6, 0.8, 0, 0, 8);
+            pGrad.addColorStop(0, 'rgba(255, 255, 255, 0.50)');
+            pGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.04)');
+            pGrad.addColorStop(1, 'rgba(8, 15, 28, 0.52)');
             ctx.fillStyle = pGrad;
             ctx.beginPath();
-            ctx.moveTo(-7.5, -2); ctx.lineTo(-2, -7.5); ctx.lineTo(2, -7.5);
-            ctx.lineTo(7.5, -2); ctx.lineTo(7.5, 2); ctx.lineTo(2, 7.5);
-            ctx.lineTo(-2, 7.5); ctx.lineTo(-7.5, 2);
+            ctx.moveTo(-7.5, -2.2); ctx.lineTo(-2.2, -7.5); ctx.lineTo(2.2, -7.5);
+            ctx.lineTo(7.5, -2.2); ctx.lineTo(7.5, 2.2); ctx.lineTo(2.2, 7.5);
+            ctx.lineTo(-2.2, 7.5); ctx.lineTo(-7.5, 2.2);
+            ctx.closePath();
+            ctx.fill();
+        }
+        // ピボット外周4箇所のリベット（微小多角形で arc/fillRect 契約に干渉しない）
+        ctx.fillStyle = 'rgba(18, 28, 42, 0.65)';
+        for (const [rx, ry] of [[-4.8, -4.8], [4.8, -4.8], [4.8, 4.8], [-4.8, 4.8]]) {
+            ctx.beginPath();
+            ctx.moveTo(rx - 0.7, ry - 0.7); ctx.lineTo(rx + 0.7, ry - 0.7);
+            ctx.lineTo(rx + 0.7, ry + 0.7); ctx.lineTo(rx - 0.7, ry + 0.7);
             ctx.closePath();
             ctx.fill();
         }
@@ -286,11 +483,27 @@ export const TurretDraw = {
         if (this.spec.lampColors) {
             this._drawChargeLamp(ctx);
         } else {
+            // gun 型: 暗色8角レンズベゼル（ボトムズターレットレンズ風）＋状態ランプ
+            ctx.fillStyle = '#182230';
+            ctx.beginPath();
+            ctx.moveTo(-4.4, -1.8); ctx.lineTo(-1.8, -4.4); ctx.lineTo(1.8, -4.4);
+            ctx.lineTo(4.4, -1.8); ctx.lineTo(4.4, 1.8); ctx.lineTo(1.8, 4.4);
+            ctx.lineTo(-1.8, 4.4); ctx.lineTo(-4.4, 1.8);
+            ctx.closePath();
+            ctx.fill();
+
             ctx.fillStyle = (this.state === 'bursting') ? '#FF2222' : '#FFCC00';
             ctx.beginPath();
             ctx.arc(0, 0, 3, 0, Math.PI * 2);
             ctx.fill();
         }
+        // 光学レンズの左上グレア（極小ポリゴン）
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.beginPath();
+        ctx.moveTo(-1.6, -1.8); ctx.lineTo(-0.3, -1.8);
+        ctx.lineTo(-0.6, -0.5); ctx.lineTo(-1.8, -0.8);
+        ctx.closePath();
+        ctx.fill();
 
         // 発射直後の砲口の放射光。撃ったことを伝えるための演出で、遅いビームの
         // 出どころを見失わないようにする役目。**予告ではない**
@@ -310,6 +523,23 @@ export const TurretDraw = {
             ctx.beginPath();
             ctx.arc(gx, 0, Math.max(0.1, r), 0, Math.PI * 2);
             ctx.fill();
+
+            // 2026年版 十字エネルギーフレア（発射の鋭い閃光）
+            const prevComp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            const spike = Math.max(2, r * 1.45);
+            ctx.fillStyle = 'rgba(245, 220, 255, 0.85)';
+            ctx.beginPath();
+            ctx.moveTo(gx - spike, 0); ctx.lineTo(gx, -2.0 * t);
+            ctx.lineTo(gx + spike, 0); ctx.lineTo(gx, 2.0 * t);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(gx, -spike * 0.85); ctx.lineTo(gx + 1.8 * t, 0);
+            ctx.lineTo(gx, spike * 0.85); ctx.lineTo(gx - 1.8 * t, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalCompositeOperation = prevComp;
             ctx.globalAlpha = 1;
         }
 

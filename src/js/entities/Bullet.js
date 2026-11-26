@@ -95,22 +95,74 @@ export class Bullet {
     }
 
     /**
-     * 芯を白く抜いた光る弾。外側の色だけ派生クラスが決める。
-     * 芯の半径を固定の 1px にしてあるのは、小さい弾でも「光っている」と
-     * 分かるようにするため。
+     * 2026年版 ミリタリー曳光弾（トレーサー弾）。
+     * 進行方向の逆へ伸びる発光トレーサー尾＋外周グロー＋高温白芯で、
+     * 高速な撃ち合いの中でも自機弾・敵弾の軌道がくっきり読めるようにする。
      */
     draw(ctx) {
         if (!this.alive) return;
 
+        const speed = Math.hypot(this.vx, this.vy);
+        const r = this.radius;
+
+        ctx.save();
+        if (speed > 0.2) {
+            const ux = this.vx / speed;
+            const uy = this.vy / speed;
+            const tailLen = Math.min(18, Math.max(7, speed * 1.8));
+            const tx = this.x - ux * tailLen;
+            const ty = this.y - uy * tailLen;
+
+            // 加算合成の曳光尾（自機弾は明るい白金シアン寄り、敵弾はアンバーオレンジ寄り）
+            const prevComp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            if (typeof ctx.createLinearGradient === 'function') {
+                const tGrad = ctx.createLinearGradient(tx, ty, this.x, this.y);
+                if (this.isPlayerOwned) {
+                    tGrad.addColorStop(0, 'rgba(255, 220, 80, 0)');
+                    tGrad.addColorStop(0.55, 'rgba(255, 232, 110, 0.55)');
+                    tGrad.addColorStop(1, 'rgba(255, 255, 235, 0.95)');
+                } else {
+                    tGrad.addColorStop(0, 'rgba(255, 110, 20, 0)');
+                    tGrad.addColorStop(0.55, 'rgba(255, 175, 45, 0.52)');
+                    tGrad.addColorStop(1, 'rgba(255, 240, 175, 0.92)');
+                }
+                ctx.strokeStyle = tGrad;
+            } else {
+                ctx.strokeStyle = this.bodyColor;
+            }
+            ctx.lineCap = 'round';
+            ctx.lineWidth = Math.max(1.8, r * 1.15);
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(this.x, this.y);
+            ctx.stroke();
+
+            // 外側の柔らかな発光ハロー
+            if (typeof ctx.createRadialGradient === 'function') {
+                const haloR = r * 2.4;
+                const hGrad = ctx.createRadialGradient(this.x, this.y, 0.4, this.x, this.y, haloR);
+                hGrad.addColorStop(0, this.isPlayerOwned ? 'rgba(255, 245, 160, 0.55)' : 'rgba(255, 170, 50, 0.52)');
+                hGrad.addColorStop(1, 'rgba(255, 160, 40, 0)');
+                ctx.fillStyle = hGrad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, haloR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalCompositeOperation = prevComp;
+        }
+
+        // 弾頭本体（派生クラスの bodyColor）＋高温純白コア
         ctx.fillStyle = this.bodyColor;
         ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(this.x, this.y, 1, 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, Math.max(1, r * 0.48), 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
     }
 
     /** 弾の外周の色。派生クラスが実装する。 @abstract */
