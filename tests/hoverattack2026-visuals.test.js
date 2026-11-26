@@ -347,11 +347,12 @@ test('HoverAttack2026: 自機バーナー光彩は背部ノズル位置にあり
     const { EnemyBullet } = await import('../src/js/entities/EnemyBullet.js');
     const { Grenade } = await import('../src/js/entities/Grenade.js');
 
-    // 1) 自機弾はオレンジ系、敵弾は黄色系
+    // 1) 自機弾はオレンジ系・敵弾は黄色系、かつ描画サイズは敵弾と同等
     const pb = new PlayerBullet({}, 50, 50, 0);
     const eb = new EnemyBullet({}, 50, 50, 0, { sound: null });
-    assert.equal(pb.bodyColor, '#FF7A18');
+    assert.equal(pb.bodyColor, '#FF8C24');
     assert.equal(eb.bodyColor, '#FFCC00');
+    assert.equal(pb.drawRadius, eb.drawRadius, '自機弾の描画サイズが敵弾と同等になっていない');
 
     // 2) 自機グレネードは緑系、敵グレネードは赤系
     const pg = new Grenade({}, 50, 50, 0);

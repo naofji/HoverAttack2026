@@ -3,7 +3,7 @@
 // ============================================
 
 import {
-    PLAYER_MG_SPEED, PLAYER_MG_RADIUS, PLAYER_MG_LIFETIME,
+    PLAYER_MG_SPEED, PLAYER_MG_RADIUS, PLAYER_MG_LIFETIME, ENEMY_BULLET_RADIUS,
 } from '../utils/Constants.js';
 import { Bullet } from './Bullet.js';
 
@@ -19,6 +19,9 @@ export class PlayerBullet extends Bullet {
         this.isPlayerOwned = true;
     }
 
-    // 自機弾はオレンジ系・敵弾は黄色系で撃ち合い中でも一目で区別できるようにする
-    get bodyColor() { return '#FF7A18'; }
+    // 当たり判定の radius(1.5) は変えず、見た目サイズだけ敵弾(2)と同等に揃える
+    get drawRadius() { return ENEMY_BULLET_RADIUS; }
+
+    // 自機弾は明るいオレンジ系・敵弾は黄色系で、同じ存在感のまま一目で区別できるようにする
+    get bodyColor() { return '#FF8C24'; }
 }

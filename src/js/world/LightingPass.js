@@ -303,9 +303,9 @@ export class LightingPass {
             if (!proj.alive) continue;
             if (!isInView({ x: proj.x - 16, y: proj.y - 16, width: 32, height: 32 }, cam, cv, 40)) continue;
             if (proj.townKind === 'bullet') {
-                // マシンガン弾: 自機＝オレンジ系、敵＝黄色系（強さは敵通常弾と同一）
-                const rgb = proj.isPlayerOwned ? '255, 130, 35' : '255, 225, 55';
-                stampLight(ctx, proj.x, proj.y, 16, rgb, 0.24);
+                // マシンガン弾: 自機＝オレンジ系、敵＝黄色系（サイズは敵通常弾と同一、オレンジは視認性のため少しだけ明るく）
+                const rgb = proj.isPlayerOwned ? '255, 145, 42' : '255, 225, 55';
+                stampLight(ctx, proj.x, proj.y, 16, rgb, proj.isPlayerOwned ? 0.28 : 0.24);
             } else if (proj.townKind === 'grenade') {
                 // グレネード: 自機＝緑系、敵＝赤系（強さは自機・敵とも控えめに統一）
                 const blink = 0.55 + 0.45 * Math.abs(Math.sin(t * 18));

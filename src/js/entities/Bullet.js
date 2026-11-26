@@ -103,7 +103,8 @@ export class Bullet {
         if (!this.alive) return;
 
         const speed = Math.hypot(this.vx, this.vy);
-        const r = this.radius;
+        // 当たり判定半径と描画サイズを分離（自機弾も敵弾と同等の見た目サイズにする）
+        const r = this.drawRadius;
 
         ctx.save();
         if (speed > 0.2) {
@@ -119,10 +120,10 @@ export class Bullet {
             if (typeof ctx.createLinearGradient === 'function') {
                 const tGrad = ctx.createLinearGradient(tx, ty, this.x, this.y);
                 if (this.isPlayerOwned) {
-                    // 自機弾: オレンジ系トレーサー
-                    tGrad.addColorStop(0, 'rgba(255, 95, 15, 0)');
-                    tGrad.addColorStop(0.55, 'rgba(255, 130, 30, 0.48)');
-                    tGrad.addColorStop(1, 'rgba(255, 220, 165, 0.86)');
+                    // 自機弾: 明るいオレンジ系トレーサー（黄色と同等の視認性になる輝度）
+                    tGrad.addColorStop(0, 'rgba(255, 115, 20, 0)');
+                    tGrad.addColorStop(0.55, 'rgba(255, 150, 42, 0.56)');
+                    tGrad.addColorStop(1, 'rgba(255, 232, 185, 0.90)');
                 } else {
                     // 敵弾: 黄色系トレーサー
                     tGrad.addColorStop(0, 'rgba(255, 215, 30, 0)');
@@ -134,19 +135,19 @@ export class Bullet {
                 ctx.strokeStyle = this.bodyColor;
             }
             ctx.lineCap = 'round';
-            ctx.lineWidth = Math.max(1.5, r * 0.95);
+            ctx.lineWidth = Math.max(1.8, r * 0.95);
             ctx.beginPath();
             ctx.moveTo(tx, ty);
             ctx.lineTo(this.x, this.y);
             ctx.stroke();
 
-            // 外側の控えめな発光ハロー（自機・敵で同じ大きさ・同じ濃さ）
+            // 外側の控えめな発光ハロー（オレンジは比視感度が黄色よりやや低いため不透明度だけ微補正）
             if (typeof ctx.createRadialGradient === 'function') {
-                const haloR = r * 1.85;
+                const haloR = r * 1.9;
                 const hGrad = ctx.createRadialGradient(this.x, this.y, 0.3, this.x, this.y, haloR);
                 if (this.isPlayerOwned) {
-                    hGrad.addColorStop(0, 'rgba(255, 135, 35, 0.36)');
-                    hGrad.addColorStop(1, 'rgba(255, 110, 20, 0)');
+                    hGrad.addColorStop(0, 'rgba(255, 150, 45, 0.44)');
+                    hGrad.addColorStop(1, 'rgba(255, 120, 20, 0)');
                 } else {
                     hGrad.addColorStop(0, 'rgba(255, 230, 60, 0.36)');
                     hGrad.addColorStop(1, 'rgba(255, 210, 30, 0)');
@@ -167,10 +168,13 @@ export class Bullet {
 
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(this.x, this.y, Math.max(1, r * 0.45), 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, Math.max(1, r * 0.48), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
     }
+
+    /** 見た目上の描画半径。既定は当たり判定半径と同じ。 */
+    get drawRadius() { return this.radius; }
 
     /** 弾の外周の色。派生クラスが実装する。 @abstract */
     get bodyColor() { return '#FFFFFF'; }
