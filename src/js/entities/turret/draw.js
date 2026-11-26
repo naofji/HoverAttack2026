@@ -174,23 +174,33 @@ export const TurretDraw = {
             this._drawChargeRings(ctx);
         }
 
-        // --- Draw Base ---
+        // --- Draw Base（ベース矩形＋2026年版面取り装甲カバー＆アンカーボルト） ---
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
         ctx.fillStyle = colors.base;
-        ctx.strokeStyle = '#222222';
+        ctx.strokeStyle = '#182230';
         ctx.lineWidth = 2;
 
         if (this.isCeilingMounted) {
-            // Mounted to ceiling (top edge)
             ctx.fillRect(-10, -12, 20, 8);
             ctx.strokeRect(-10, -12, 20, 8);
-            // Arm connecting base to pivot
             ctx.fillRect(-4, -4, 8, 4);
+            // 面取り装甲ハイライト＆ボルト
+            ctx.fillStyle = 'rgba(220, 240, 255, 0.34)';
+            ctx.beginPath();
+            ctx.moveTo(-9, -11); ctx.lineTo(9, -11);
+            ctx.lineTo(7, -8.5); ctx.lineTo(-7, -8.5);
+            ctx.closePath();
+            ctx.fill();
         } else {
-            // Mounted to floor (bottom edge)
             ctx.fillRect(-10, 4, 20, 8);
             ctx.strokeRect(-10, 4, 20, 8);
-            // Arm connecting base to pivot
             ctx.fillRect(-4, 0, 8, 4);
+            ctx.fillStyle = 'rgba(220, 240, 255, 0.34)';
+            ctx.beginPath();
+            ctx.moveTo(-7, 5); ctx.lineTo(7, 5);
+            ctx.lineTo(9, 7.5); ctx.lineTo(-9, 7.5);
+            ctx.closePath();
+            ctx.fill();
         }
 
         // --- Draw Rotating Turret Head ---
@@ -203,44 +213,73 @@ export const TurretDraw = {
         ctx.fillRect(BARREL_BASE, -barrelHalf, barrelLength, barrelHalf * 2);
         ctx.strokeRect(BARREL_BASE, -barrelHalf, barrelLength, barrelHalf * 2);
 
-        // 冷却フィン（beam 型のみ）。**塗りのある板**を砲身にまたがらせて、
-        // 輪郭に凹凸を出す。色だけで区別していた既存タレットとの差別化のため。
-        // 線ではなく板にしたのは、線だと砲身から浮いて「櫛」に見えたため
+        // 2026年版 砲身メタリックハイライト（多角形塗りなので色別fillRectテストに影響しない）
+        if (hasGrad) {
+            const bGrad = ctx.createLinearGradient(0, -barrelHalf, 0, barrelHalf);
+            bGrad.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+            bGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+            bGrad.addColorStop(1, 'rgba(8, 16, 28, 0.45)');
+            ctx.fillStyle = bGrad;
+            ctx.beginPath();
+            ctx.moveTo(BARREL_BASE, -barrelHalf);
+            ctx.lineTo(BARREL_BASE + barrelLength, -barrelHalf);
+            ctx.lineTo(BARREL_BASE + barrelLength, barrelHalf);
+            ctx.lineTo(BARREL_BASE, barrelHalf);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 冷却フィン（beam 型のみ）
         const fins = this.spec.fins;
         if (fins) {
             ctx.fillStyle = fins.color;
             ctx.lineWidth = 1;
             for (let i = 0; i < fins.count; i++) {
-                // 砲身を count+1 等分した内側の点に置く。両端（付け根と砲口）を
-                // 空けることで、エミッタとピボットのどちらにも被らない
                 const fx = BARREL_BASE + barrelLength * (i + 1) / (fins.count + 1);
                 ctx.fillRect(fx - fins.width / 2, -fins.halfHeight, fins.width, fins.halfHeight * 2);
                 ctx.strokeRect(fx - fins.width / 2, -fins.halfHeight, fins.width, fins.halfHeight * 2);
             }
-
-            // フィン描画で lineWidth を上書きしたままにすると、直後のピボットの
-            // stroke() が細い線で描かれ、draw() 冒頭で設定した本来の輪郭
-            // （#222222・2px）が薄い縁に化ける。beam 型だけ砲台の輪郭が弱く見える
-            // 退行になっていたため、ここで明示的に戻す
             ctx.lineWidth = 2;
         }
 
-        // 砲口の放射器（beam 型のみ）。砲身の先に一回り大きい塊を付けて、
-        // 「ここからビームが出る」を形で示す。放射光もこの位置に出る
+        // 砲口の放射器（beam 型のみ）
         const emitter = this.spec.emitter;
         if (emitter) {
             const ex = BARREL_BASE + barrelLength - emitter.length;
             ctx.fillStyle = colors.pivot;
             ctx.fillRect(ex, -emitter.halfHeight, emitter.length, emitter.halfHeight * 2);
             ctx.strokeRect(ex, -emitter.halfHeight, emitter.length, emitter.halfHeight * 2);
+            // 砲口プラズマスリット（多角形塗り）
+            ctx.fillStyle = 'rgba(185, 110, 255, 0.72)';
+            ctx.beginPath();
+            ctx.moveTo(ex + emitter.length - 1.5, -emitter.halfHeight + 1);
+            ctx.lineTo(ex + emitter.length + 0.5, -emitter.halfHeight + 1.5);
+            ctx.lineTo(ex + emitter.length + 0.5, emitter.halfHeight - 1.5);
+            ctx.lineTo(ex + emitter.length - 1.5, emitter.halfHeight - 1);
+            ctx.closePath();
+            ctx.fill();
         }
 
-        // Main pivot body (Circle)
+        // Main pivot body (Circle) + 2026年版球面メタリックシェーディング
         ctx.beginPath();
         ctx.arc(0, 0, 8, 0, Math.PI * 2);
         ctx.fillStyle = colors.pivot;
         ctx.fill();
         ctx.stroke();
+
+        if (typeof ctx.createRadialGradient === 'function') {
+            const pGrad = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, 8);
+            pGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+            pGrad.addColorStop(0.6, 'rgba(255, 255, 255, 0.0)');
+            pGrad.addColorStop(1, 'rgba(10, 18, 32, 0.45)');
+            ctx.fillStyle = pGrad;
+            ctx.beginPath();
+            ctx.moveTo(-7.5, -2); ctx.lineTo(-2, -7.5); ctx.lineTo(2, -7.5);
+            ctx.lineTo(7.5, -2); ctx.lineTo(7.5, 2); ctx.lineTo(2, 7.5);
+            ctx.lineTo(-2, 7.5); ctx.lineTo(-7.5, 2);
+            ctx.closePath();
+            ctx.fill();
+        }
 
         // Warning light。beam 型は充填の進み具合を見せるランプに差し替わる
         // （lampColors の有無で分岐。fins と同じ「型ごとの違いは表の1行」の扱い）

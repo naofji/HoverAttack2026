@@ -91,3 +91,54 @@ test('HoverAttack2026: PostFX は被弾時の HP 減少を検知してエッジ�
     fx.draw(makeFakeCtx(), game, 1032);
     assert.ok(fx._damageFlash < prev, '被弾フラッシュが減衰していない');
 });
+
+test('HoverAttack2026: 自機ロボット HA-26 は多面体アーマー・Vアンテナ・グラデーションで描画される', async () => {
+    const { Player } = await import('../src/js/entities/Player.js');
+    const game = {
+        map: { isSolidAtPixel: () => false, pixelToTile: () => ({ r: 0, c: 0 }) },
+        camera: { x: 0, y: 0 },
+        canvas: { width: 1366, height: 768 },
+        input: null,
+        particles: [],
+    };
+    const player = new Player(game, 100, 100);
+    player.docked = false;
+    player.invincibleTimer = 0;
+    player.hovering = true;
+
+    const ctx = makeFakeCtx();
+    player.draw(ctx);
+    const polyFills = ctx.calls.filter((c) => c.name === 'fill').length;
+    const grads = ctx.calls.filter(
+        (c) => c.name === 'set:fillStyle' && typeof c.args[0] === 'object' && c.args[0] !== null && c.args[0].type === 'linearGradient',
+    ).length;
+    assert.ok(polyFills >= 8, `多面体パーツ描画が少なすぎる: ${polyFills}`);
+    assert.ok(grads >= 4, `メタリックグラデーションが少なすぎる: ${grads}`);
+});
+
+test('HoverAttack2026: 全敵ロボ・母艦・基地が 2026 年版多面体造形で安全に描画される', async () => {
+    const { Carrier } = await import('../src/js/entities/Carrier.js');
+    const { EnemyTank } = await import('../src/js/entities/EnemyTank.js');
+    const { EnemyDrone } = await import('../src/js/entities/EnemyDrone.js');
+    const { EnemyBase } = await import('../src/js/entities/EnemyBase.js');
+    const { makeMap, makeGame, makeAttacker, flatFloorRows } = await import('./helpers/enemy-world.js');
+
+    const game = makeGame(makeMap(flatFloorRows()));
+    game.missionsCompleted = 0;
+    const entities = [
+        new Carrier(game, 40, 20),
+        new EnemyTank(game, 80, 20),
+        new EnemyDrone(game, 120, 20),
+        new EnemyBase(game, 160, 20),
+        makeAttacker(game, 200, 16, 'standard'),
+        makeAttacker(game, 230, 16, 'heavy'),
+        makeAttacker(game, 260, 16, 'rival'),
+        makeAttacker(game, 290, 16, 'artillery'),
+    ];
+    for (const e of entities) {
+        const ctx = makeFakeCtx();
+        e.draw(ctx);
+        const fills = ctx.calls.filter((c) => c.name === 'fill').length;
+        assert.ok(fills >= 1, `${e.constructor.name}: 多面体またはグラデ塗りが出力されていない`);
+    }
+});

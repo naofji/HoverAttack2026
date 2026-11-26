@@ -61,16 +61,21 @@ export const SpiderDraw = {
 
         // 脚。付け根から膝（胴より上へ曲がる）を経て足先へ。歩くと足先が前後に揺れる
         ctx.strokeStyle = SPIDER_LEG_COLOR;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         for (let i = 0; i < 4; i++) {
             const swing = Math.sin(this.walkPhase + i * Math.PI / 2) * 1.2;
             const hx = LEG_HIP_X[i];
             const fx = LEG_FOOT_X[i] + swing;
+            const kx = (hx + fx) / 2 + Math.sign(hx) * 1.5;
             ctx.beginPath();
             ctx.moveTo(hx, -2);
-            ctx.lineTo((hx + fx) / 2 + Math.sign(hx) * 1.5, -6);
+            ctx.lineTo(kx, -6);
             ctx.lineTo(fx, half);
             ctx.stroke();
+
+            // 2026年版 メタリック膝関節ピン
+            ctx.fillStyle = '#B8D0EC';
+            ctx.fillRect(kx - 0.8, -6.8, 1.6, 1.6);
         }
 
         // 胴・背の装甲板・目（破片パーツ spiderParts.js と同じ矩形）
@@ -80,6 +85,38 @@ export const SpiderDraw = {
         ctx.fillRect(-4, -7, 8, 2);
         ctx.fillStyle = SPIDER_EYE_COLOR;
         ctx.fillRect(2, -4, 3, 2);
+
+        // 2026年版 サイバーキチン多面体シェル＆発光複眼センサー
+        if (typeof ctx.createLinearGradient === 'function') {
+            const shell = ctx.createLinearGradient(-5, -8, 5, 0);
+            shell.addColorStop(0, '#9674CC');
+            shell.addColorStop(0.5, '#4A3270');
+            shell.addColorStop(1, '#1B112B');
+            ctx.fillStyle = shell;
+        } else {
+            ctx.fillStyle = '#533A7E';
+        }
+        ctx.beginPath();
+        ctx.moveTo(-6, -2.5);
+        ctx.lineTo(-4.2, -7.8);
+        ctx.lineTo(3.6, -7.4);
+        ctx.lineTo(6.2, -3.5);
+        ctx.lineTo(4.8, 0.2);
+        ctx.lineTo(-4.8, 0.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // 背甲リムハイライト＋発光複眼アレイ
+        ctx.fillStyle = 'rgba(220, 200, 255, 0.55)';
+        ctx.fillRect(-3.6, -7.4, 6.8, 1.0);
+        ctx.save();
+        ctx.shadowColor = '#FF3355';
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = '#FF385C';
+        ctx.fillRect(2.2, -4.4, 2.8, 1.6);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(3.6, -4.2, 1.0, 0.8);
+        ctx.restore();
 
         ctx.restore();
     },

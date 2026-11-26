@@ -95,38 +95,77 @@ export const BaseDraw = {
         ctx.restore();
     },
 
-    /** Draw the base frame and structural pillars. */
+    /** Draw the base frame and structural pillars (2026 Orbital Reactor Core Fortress). */
     _drawStructure(ctx) {
         const coreX = this.width / 2;
         const coreY = this.height / 2;
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        const coreColor = this._getCoreColors().main;
+        const pulse = 0.55 + 0.45 * Math.sin((this.coreAnimTimer || 0) * 0.08);
 
-        // Dark frame
-        ctx.fillStyle = '#111111';
+        // Dark metallic chassis frame
+        if (hasGrad) {
+            const bg = ctx.createLinearGradient(0, 0, this.width, this.height);
+            bg.addColorStop(0, '#1B2538');
+            bg.addColorStop(0.5, '#0D1320');
+            bg.addColorStop(1, '#070A12');
+            ctx.fillStyle = bg;
+        } else {
+            ctx.fillStyle = '#111824';
+        }
         ctx.fillRect(0, 0, this.width, this.height);
+        if (typeof ctx.strokeRect === 'function') {
+            ctx.strokeStyle = 'rgba(130, 190, 255, 0.25)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(0.5, 0.5, this.width - 1, this.height - 1);
+        }
 
-        // Structural pillars
-        ctx.fillStyle = '#CCCCCC';
+        // Structural pillars（立体メタリックグラデーション支柱）
+        if (hasGrad) {
+            const pg = ctx.createLinearGradient(coreX - 20, 0, coreX + 20, 0);
+            pg.addColorStop(0.0, '#6E829C');
+            pg.addColorStop(0.25, '#E4F0FF');
+            pg.addColorStop(0.55, '#8FA5C0');
+            pg.addColorStop(0.85, '#3E4F66');
+            pg.addColorStop(1.0, '#1D2838');
+            ctx.fillStyle = pg;
+        } else {
+            ctx.fillStyle = '#CCCCCC';
+        }
         ctx.fillRect(coreX - 20, 0, 40, coreY - 25);
         ctx.fillRect(coreX - 20, coreY + 25, 40, this.height - (coreY + 25));
 
-        // Pillar shading
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(coreX - 16, 0, 4, coreY - 25);
-        ctx.fillRect(coreX - 16, coreY + 25, 4, this.height - (coreY + 25));
-        ctx.fillStyle = '#888888';
-        ctx.fillRect(coreX + 12, 0, 4, coreY - 25);
-        ctx.fillRect(coreX + 12, coreY + 25, 4, this.height - (coreY + 25));
+        // 支柱中央のエネルギー導管（コア色で脈動）
+        ctx.fillStyle = '#0D1522';
+        ctx.fillRect(coreX - 4, 2, 8, Math.max(0, coreY - 30));
+        ctx.fillRect(coreX - 4, coreY + 28, 8, Math.max(0, this.height - (coreY + 30)));
+        ctx.fillStyle = withAlpha(coreColor, 0.45 + 0.45 * pulse);
+        ctx.fillRect(coreX - 1.5, 2, 3, Math.max(0, coreY - 30));
+        ctx.fillRect(coreX - 1.5, coreY + 28, 3, Math.max(0, this.height - (coreY + 30)));
 
-        // Horizontal clamps
-        ctx.fillStyle = '#AAAAAA';
-        ctx.fillRect(coreX - 25, coreY - 28, 50, 6);
-        ctx.fillRect(coreX - 25, coreY + 22, 50, 6);
-        ctx.fillStyle = '#DDDDDD';
-        ctx.fillRect(coreX - 23, coreY - 27, 46, 2);
-        ctx.fillRect(coreX - 23, coreY + 23, 46, 2);
+        // 斜め補強トラス（上下クランプ付け根）
+        ctx.strokeStyle = 'rgba(160, 200, 240, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(coreX - 24, coreY - 28); ctx.lineTo(coreX - 16, coreY - 40);
+        ctx.moveTo(coreX + 24, coreY - 28); ctx.lineTo(coreX + 16, coreY - 40);
+        ctx.moveTo(coreX - 24, coreY + 28); ctx.lineTo(coreX - 16, coreY + 40);
+        ctx.moveTo(coreX + 24, coreY + 28); ctx.lineTo(coreX + 16, coreY + 40);
+        ctx.stroke();
+
+        // Horizontal clamps（面取りメタリッククランプ＋エッジ発光。下端は coreY + 28 = 床面ちょうど）
+        ctx.fillStyle = '#3B4C64';
+        ctx.fillRect(coreX - 26, coreY - 28, 52, 6);
+        ctx.fillRect(coreX - 26, coreY + 22, 52, 6);
+        ctx.fillStyle = '#D8E8FA';
+        ctx.fillRect(coreX - 24, coreY - 27, 48, 2);
+        ctx.fillRect(coreX - 24, coreY + 23, 48, 2);
+        ctx.fillStyle = withAlpha(coreColor, 0.7);
+        ctx.fillRect(coreX - 18, coreY - 23.5, 36, 1.5);
+        ctx.fillRect(coreX - 18, coreY + 22, 36, 1.5);
     },
 
-    /** Draw all active shield rings. */
+    /** Draw all active shield rings (2026 holographic & metallic composite rings). */
     _drawShields(ctx) {
         const cx = this.width / 2;
         const cy = this.height / 2;
@@ -134,30 +173,34 @@ export const BaseDraw = {
         const rot1 = t * 0.020;
         const rot2 = -t * 0.030;
         const rot3 = t * 0.015;
+        const coreColor = this._getCoreColors().main;
 
         // Shield 3 (Outer)
         if (this.shields >= 3) {
             ctx.lineWidth = 3;
-            this._drawSegmentedShield(ctx, cx, cy, 45, '#DDDDDD', rot3, 8);
-            ctx.strokeStyle = '#888888';
-            ctx.lineWidth = 1;
+            this._drawSegmentedShield(ctx, cx, cy, 45, '#D4E6FA', rot3, 8, coreColor);
+            ctx.strokeStyle = withAlpha(coreColor, 0.42);
+            ctx.lineWidth = 1.2;
             ctx.beginPath();
-            ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 49, 0, Math.PI * 2);
             ctx.stroke();
         }
 
         // Shield 2 (Middle)
         if (this.shields >= 2) {
             ctx.lineWidth = 4;
-            this._drawSegmentedShield(ctx, cx, cy, 35, '#AAAAAA', rot2, 6);
+            this._drawSegmentedShield(ctx, cx, cy, 35, '#9DB8D6', rot2, 6, coreColor);
         }
 
         // Shield 1 (Inner)
         if (this.shields >= 1) {
             ctx.lineWidth = 5;
-            this._drawSegmentedShield(ctx, cx, cy, 25, '#FFFFFF', rot1, 4);
-            // Inner hex
-            ctx.strokeStyle = 'rgba(200, 255, 255, 0.4)';
+            this._drawSegmentedShield(ctx, cx, cy, 25, '#F0F8FF', rot1, 4, coreColor);
+            // Inner energy hex
+            ctx.save();
+            ctx.shadowColor = coreColor;
+            ctx.shadowBlur = 8;
+            ctx.strokeStyle = withAlpha(coreColor, 0.65);
             ctx.lineWidth = 2;
             ctx.beginPath();
             for (let i = 0; i <= 6; i++) {
@@ -167,14 +210,14 @@ export const BaseDraw = {
                 if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
             }
             ctx.stroke();
+            ctx.restore();
         }
     },
 
     /**
-     * Draw metallic segmented arc shield ring.
-     * @param {number} segments - Number of arc segments.
+     * Draw metallic segmented arc shield ring with glowing connector nodes.
      */
-    _drawSegmentedShield(ctx, cx, cy, radius, color, rotOffset, segments = 8) {
+    _drawSegmentedShield(ctx, cx, cy, radius, color, rotOffset, segments = 8, accent = '#3EF2FF') {
         ctx.strokeStyle = color;
         ctx.beginPath();
         const step = (Math.PI * 2) / segments;
@@ -185,13 +228,15 @@ export const BaseDraw = {
         }
         ctx.stroke();
 
-        // Connector nodes
-        ctx.fillStyle = '#FFFFFF';
+        // Connector nodes with energy core
         for (let i = 0; i < segments; i++) {
             const a = i * step + rotOffset;
             const nx = cx + Math.cos(a) * radius;
             const ny = cy + Math.sin(a) * radius;
+            ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(nx - 2, ny - 2, 4, 4);
+            ctx.fillStyle = accent;
+            ctx.fillRect(nx - 1, ny - 1, 2, 2);
         }
     },
 
@@ -370,7 +415,7 @@ export const BaseDraw = {
             { main: '#8344C0', glow: 'rgba(131, 68, 192, 0)' },
             { main: '#F68DF6', glow: 'rgba(246, 141, 246, 0)' },
         ];
-        const idx = (this.game.missionsCompleted || 0) % COLORS.length;
+        const idx = ((this.game && this.game.missionsCompleted) || 0) % COLORS.length;
         return COLORS[idx];
     },
 };

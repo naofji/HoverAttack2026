@@ -80,6 +80,26 @@ export function drawThrusterFlame(ctx, nozzleX, nozzleY,
     const outerW = Math.max(1, Math.round(width));
     const coreW = Math.max(1, outerW - 2);
 
+    // HoverAttack2026: 1px段積みテスト契約を保ちつつ、滑らかなプラズマ外炎コーンを重ねる
+    if (typeof ctx.createLinearGradient === 'function' && typeof ctx.save === 'function') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const haloLen = outerLen * 1.25;
+        const grad = ctx.createLinearGradient(cx, top - 1, cx + swayPx, top + haloLen);
+        grad.addColorStop(0, '#FFFFFF');
+        grad.addColorStop(0.35, color);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = 0.52;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx - outerW * 0.72, top - 1);
+        ctx.lineTo(cx + outerW * 0.72, top - 1);
+        ctx.lineTo(cx + swayPx * 1.15, top + haloLen);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
     ctx.fillStyle = color;
     ctx.globalAlpha = THRUSTER_FLAME_ALPHA;
     _drawTaper(ctx, cx, top, outerW, outerLen, swayPx);

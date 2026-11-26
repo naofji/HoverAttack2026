@@ -37,13 +37,17 @@ test('machine backdrop keeps the rock bands and adds machinery colours', async (
   assert.ok(extra.length >= 2, `expected machinery colours, got ${[...used].join(',')}`);
 });
 
-test('cave backdrop uses only the three rock tones', async () => {
+test('cave backdrop includes all three rock tones plus 2026 HD-2D atmospheric layers', async () => {
   const { CaveBackdrop, backdropColors } = await import('../src/js/world/CaveBackdrop.js');
   const fill = '#8B4513';
   const rock = backdropColors(fill, 'cave');
   new CaveBackdrop(2400, 1200, fill, new SeededRNG(7), 'cave');
   const used = new Set(fills(lastCtx));
-  assert.deepEqual([...used].sort(), [rock.voidColor, rock.rockDark, rock.rockLight].sort());
+  assert.ok(used.has(rock.voidColor), 'voidColor が含まれていない');
+  assert.ok(used.has(rock.rockDark), 'rockDark が含まれていない');
+  assert.ok(used.has(rock.rockLight), 'rockLight が含まれていない');
+  const hasGradient = [...used].some((c) => typeof c === 'object' && c !== null && c.type);
+  assert.ok(hasGradient, '2026年版の大気グラデーションが含まれていない');
 });
 
 test('Map passes the stage backdrop to CaveBackdrop', async () => {

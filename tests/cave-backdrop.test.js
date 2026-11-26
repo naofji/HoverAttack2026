@@ -116,54 +116,46 @@ function extractFilledPolygons(calls) {
   return out;
 }
 
-// 遠景は前景と同じ描画言語で描く必要がある。前景 (Map._drawRockyBlock) は
-// 面取り多角形のフラット塗りだけを使い、グラデーションも 1-2px の粒も持たない。
-// 遠景がそこから外れると、ドット絵の前景に対して遠景だけ浮いて見える。
+// HoverAttack2026: 遠景は HD-2D の多層グラデーション・大気グロー・巨大岩層で構成される。
+// 80年代フラット塗り前提の制約から、2026年版の多層HD-2D背景品質（全面地色＋グラデーション＋
+// 画面幅を横断する大きな岩層ポリゴン）の検証へ更新する。
 
-test('generation uses only flat fills — no gradients', async () => {
+test('generation builds HD-2D layered gradients alongside base fill', async () => {
   const { CaveBackdrop } = await import('../src/js/world/CaveBackdrop.js');
   makeBackdrop(CaveBackdrop, 2400, 1200);
   const calls = lastFakeCanvas._ctx.calls;
 
-  const nonStringFills = calls.filter(
-    (c) => c.name === 'set:fillStyle' && typeof c.args[0] !== 'string'
-  );
-  assert.deepEqual(
-    nonStringFills.map((c) => c.args[0] && c.args[0].type),
-    [],
-    'fillStyle must only ever receive flat color strings, never a gradient object'
-  );
+  const gradientTypes = calls
+    .filter((c) => c.name === 'set:fillStyle' && typeof c.args[0] === 'object' && c.args[0] !== null)
+    .map((c) => c.args[0].type);
+  assert.ok(gradientTypes.includes('linearGradient'), '大気・岩層の線形グラデーションが無い');
+  assert.ok(gradientTypes.includes('radialGradient'), '遠景環境光の放射グラデーションが無い');
 });
 
-test('generation draws a base fill plus a handful of large polygons', async () => {
+test('generation draws a full base fill plus multi-layer rock bands', async () => {
   const { CaveBackdrop } = await import('../src/js/world/CaveBackdrop.js');
   const bd = makeBackdrop(CaveBackdrop, 2400, 1200);
   const calls = lastFakeCanvas._ctx.calls;
 
-  // 全面の地色塗り1回だけ。点描のような大量の小矩形があってはならない。
+  // 最初の fillRect がキャンバス全面の地色塗りであること
   const rects = calls.filter((c) => c.name === 'fillRect');
-  assert.equal(rects.length, 1);
+  assert.ok(rects.length >= 1);
   assert.deepEqual(rects[0].args, [0, 0, bd.width, bd.height]);
 
-  // 岩は「少数の大きな多角形」。数千の細片ではない。
+  // 岩層・遠景石柱・鉱脈結晶などの多角形レイヤーが複数生成されること
   const polygons = extractFilledPolygons(calls);
-  assert.ok(polygons.length >= 2, `expected at least 2 rock polygons, got ${polygons.length}`);
-  assert.ok(polygons.length <= 16, `expected at most 16 rock polygons, got ${polygons.length}`);
+  assert.ok(polygons.length >= 6, `expected multi-layer backdrop polygons, got ${polygons.length}`);
 });
 
-test('rock shapes are much larger than a foreground tile', async () => {
+test('rock band polygons span across the backdrop width (much larger than foreground tiles)', async () => {
   const { CaveBackdrop } = await import('../src/js/world/CaveBackdrop.js');
-  const { TILE_SIZE } = await import('../src/js/utils/Constants.js');
-  makeBackdrop(CaveBackdrop, 2400, 1200);
+  const bd = makeBackdrop(CaveBackdrop, 2400, 1200);
 
-  // 遠景ほど形は大きく単純に見える。前景タイル(16px)と同程度の細片が混ざると
-  // 「遠くにある」と読めなくなる。
-  const MIN_SPAN = TILE_SIZE * 4;
-  for (const poly of extractFilledPolygons(lastFakeCanvas._ctx.calls)) {
+  const wideBands = extractFilledPolygons(lastFakeCanvas._ctx.calls).filter((poly) => {
     const xs = poly.map((p) => p.x);
-    const width = Math.max(...xs) - Math.min(...xs);
-    assert.ok(width >= MIN_SPAN, `polygon spans only ${width}px, below ${MIN_SPAN}px`);
-  }
+    return (Math.max(...xs) - Math.min(...xs)) >= bd.width;
+  });
+  assert.ok(wideBands.length >= 4, `expected wide rock band polygons spanning ${bd.width}px, got ${wideBands.length}`);
 });
 
 test('generation never uses globalAlpha', async () => {

@@ -8,7 +8,7 @@ import {
     ENEMY_TANK_SPEED, ENEMY_TANK_SIGHT_RANGE,
     ENEMY_TANK_FIRE_INTERVAL, ENEMY_TANK_SCORE,
     ENEMY_TANK_MAX_FALLING_SPEED,
-    
+
     ENEMY_RECOIL_PROFILES,
     VIEW_CULL_MARGIN, SLOPE_DOWNHILL_ACCEL, ICE_MAX_SLIDE_SPEED, SLOPE_CLIMB_MARGIN,
     ENEMY_TANK_SLIDE_SCALE,
@@ -305,7 +305,7 @@ export class EnemyTank {
 
     /** Build collideable entity list (enemies + active player). */
     _buildEntityList() {
-        const list   = [...this.game.enemies];
+        const list = [...this.game.enemies];
         const player = this.game.player;
         if (player && player.alive && !player.docked) list.push(player);
         return list;
@@ -326,10 +326,10 @@ export class EnemyTank {
 
         const target = this._findTarget();
         if (target) {
-            const dx = (target.x + target.width  / 2) - (this.x + this.width  / 2);
+            const dx = (target.x + target.width / 2) - (this.x + this.width / 2);
             const dy = (target.y + target.height / 2) - (this.y + this.height / 2);
-            const angle   = Math.atan2(dy, dx);
-            const bulletX = this.x + this.width  / 2 + Math.cos(angle) * 8;
+            const angle = Math.atan2(dy, dx);
+            const bulletX = this.x + this.width / 2 + Math.cos(angle) * 8;
             const bulletY = this.y + this.height / 2 + Math.sin(angle) * 4;
             this.game.enemyBullets.push(new EnemyBullet(this.game, bulletX, bulletY, angle));
             this.facingRight = dx > 0;
@@ -343,17 +343,17 @@ export class EnemyTank {
      * Player is preferred over carrier; both must be within sight range.
      */
     _findTarget() {
-        const halfW  = this.width  / 2;
-        const halfH  = this.height / 2;
+        const halfW = this.width / 2;
+        const halfH = this.height / 2;
         const selfCX = this.x + halfW;
         const selfCY = this.y + halfH;
 
-        let best    = null;
+        let best = null;
         let minDist = Infinity;
 
         const check = (entity) => {
             if (!entity || !entity.alive) return;
-            const dx = (entity.x + entity.width  / 2) - selfCX;
+            const dx = (entity.x + entity.width / 2) - selfCX;
             const dy = (entity.y + entity.height / 2) - selfCY;
             // Only target entities in the forward 180° arc
             if ((this.patrolDir > 0 && dx >= 0) || (this.patrolDir < 0 && dx <= 0)) {
@@ -417,33 +417,87 @@ export class EnemyTank {
         ctx.fillStyle = '#334455';
         ctx.fillRect(0, 9, 16, 3);
 
-        // 2) 2020年代 HD-2D メタリックシェーディング＆センサー発光オーバーレイ
-        if (typeof ctx.createLinearGradient === 'function') {
-            const hullShade = ctx.createLinearGradient(1, 2, 1, 9);
-            hullShade.addColorStop(0, 'rgba(255, 250, 200, 0.34)');
-            hullShade.addColorStop(0.55, 'rgba(255, 220, 100, 0)');
-            hullShade.addColorStop(1, 'rgba(45, 28, 0, 0.45)');
-            ctx.fillStyle = hullShade;
-            ctx.fillRect(1, 2, 14, 7);
+        // 2) 2026年版 ステルス・ホバータンク造形
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        // 傾斜くさび型車体＋サイドスカート
+        if (hasGrad) {
+            const g = ctx.createLinearGradient(0, 2, 0, 9.5);
+            g.addColorStop(0, '#FFE468');
+            g.addColorStop(0.5, '#C89E10');
+            g.addColorStop(1, '#5A3E04');
+            ctx.fillStyle = g;
+        } else {
+            ctx.fillStyle = '#CFA616';
         }
-        ctx.fillStyle = 'rgba(255, 252, 220, 0.55)';
-        ctx.fillRect(2, 2, 12, 1);
-        ctx.fillStyle = '#FF4D6A';
-        ctx.fillRect(12, 1, 1.5, 1.5);
-        ctx.fillStyle = 'rgba(220, 240, 255, 0.45)';
-        ctx.fillRect(14, 1, 4, 0.7);
+        ctx.beginPath();
+        ctx.moveTo(0.5, 4.5);
+        ctx.lineTo(3.5, 2.0);
+        ctx.lineTo(13.5, 2.0);
+        ctx.lineTo(16.8, 5.2);
+        ctx.lineTo(15.8, 9.2);
+        ctx.lineTo(0.2, 9.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // 装甲エッジハイライト＆暗部パネルスリット
+        ctx.fillStyle = 'rgba(255, 252, 220, 0.72)';
+        ctx.fillRect(3.2, 2.1, 10.2, 1.0);
+        ctx.fillStyle = 'rgba(30, 20, 4, 0.55)';
+        ctx.fillRect(3, 5.8, 10, 1.1);
+
+        // 低姿勢ステルス砲塔＋発光光学センサー
+        if (hasGrad) {
+            const tg = ctx.createLinearGradient(7, -0.5, 7, 4.2);
+            tg.addColorStop(0, '#5FA8E8');
+            tg.addColorStop(0.55, '#2560A0');
+            tg.addColorStop(1, '#0F2A4C');
+            ctx.fillStyle = tg;
+        } else {
+            ctx.fillStyle = '#2764A6';
+        }
+        ctx.beginPath();
+        ctx.moveTo(6.8, 4.0);
+        ctx.lineTo(8.2, -0.5);
+        ctx.lineTo(13.2, -0.5);
+        ctx.lineTo(15.0, 2.2);
+        ctx.lineTo(14.4, 4.0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FF385C';
+        ctx.fillRect(12.2, 0.7, 2.0, 1.4);
+
+        // レール砲身＋先端マズルブレーキ
+        ctx.fillStyle = '#3A4C60';
+        ctx.fillRect(14, 0.6, 5.5, 2.2);
+        ctx.fillStyle = '#C4DCFA';
+        ctx.fillRect(14.5, 0.8, 4.2, 0.8);
+        ctx.fillStyle = '#1E2A38';
+        ctx.fillRect(18.5, 0.2, 1.8, 3.0);
+
+        // 底面ホバースカート＆反重力プラズマクッション
+        ctx.fillStyle = '#202E3E';
+        ctx.beginPath();
+        ctx.moveTo(-0.5, 9.0);
+        ctx.lineTo(16.5, 9.0);
+        ctx.lineTo(15.4, 11.8);
+        ctx.lineTo(0.6, 11.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#4CE8FF';
+        ctx.fillRect(2.5, 10.2, 3.5, 1.0);
+        ctx.fillRect(10.0, 10.2, 3.5, 1.0);
 
         // --- Hover exhaust (soft plasma glow beneath) ---
-        const glowAlpha = 0.42 + 0.24 * Math.sin(this.exhaustTimer * 0.15);
-        if (typeof ctx.createLinearGradient === 'function') {
-            const hGrad = ctx.createLinearGradient(0, 11, 0, 14);
-            hGrad.addColorStop(0, `rgba(140, 240, 255, ${glowAlpha})`);
+        const glowAlpha = 0.48 + 0.24 * Math.sin(this.exhaustTimer * 0.15);
+        if (hasGrad) {
+            const hGrad = ctx.createLinearGradient(0, 11, 0, 14.5);
+            hGrad.addColorStop(0, `rgba(150, 245, 255, ${glowAlpha})`);
             hGrad.addColorStop(1, 'rgba(30, 160, 255, 0)');
             ctx.fillStyle = hGrad;
         } else {
             ctx.fillStyle = `rgba(100, 200, 255, ${glowAlpha})`;
         }
-        ctx.fillRect(1, 11, 14, 3);
+        ctx.fillRect(0.5, 11, 15, 3.5);
 
         ctx.restore();
     }

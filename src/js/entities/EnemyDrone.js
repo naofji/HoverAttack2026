@@ -512,74 +512,104 @@ export class EnemyDrone {
             ctx.scale(-1, 1);
         }
 
-        // --- Quadcopter Side-View ---
+        // --- 2026年版 自律ハンターキラー・クアッドドローン ---
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
 
-        // 1. Central Core（ベース色＋2020年代メタリックシェーディング重ね塗り。破片パーツと一致）
+        // 1. Central Core（ベース色fillRect＝破片一致 → 傾斜カーボン＆チタン外装シェル）
         ctx.fillStyle = '#445566';
         ctx.fillRect(-6, -4, 12, 8);
-        if (typeof ctx.createLinearGradient === 'function') {
-            const coreShade = ctx.createLinearGradient(0, -4, 0, 4);
-            coreShade.addColorStop(0, 'rgba(180, 220, 255, 0.34)');
-            coreShade.addColorStop(1, 'rgba(5, 12, 24, 0.50)');
-            ctx.fillStyle = coreShade;
-            ctx.fillRect(-6, -4, 12, 8);
+        if (hasGrad) {
+            const shellGrad = ctx.createLinearGradient(0, -5, 0, 5);
+            shellGrad.addColorStop(0, '#9FB8D4');
+            shellGrad.addColorStop(0.45, '#465B72');
+            shellGrad.addColorStop(1, '#141E2B');
+            ctx.fillStyle = shellGrad;
+        } else {
+            ctx.fillStyle = '#4B6078';
         }
-        ctx.strokeStyle = 'rgba(170, 220, 255, 0.38)';
+        ctx.beginPath();
+        ctx.moveTo(-7.5, -1.5);
+        ctx.lineTo(-4.2, -5.0);
+        ctx.lineTo(4.6, -4.6);
+        ctx.lineTo(7.8, -0.5);
+        ctx.lineTo(6.2, 4.4);
+        ctx.lineTo(-5.8, 4.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180, 228, 255, 0.45)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(-6, -4, 12, 8);
+        ctx.stroke();
 
-        // 2. Front and Back Arms (extending outwards)
+        // 2. Front and Back Arms（カーボンブーム＋上部リム）
         ctx.fillStyle = '#8899AA';
         ctx.fillRect(6, -2, 8, 3);
         ctx.fillRect(-14, -2, 8, 3);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-        ctx.fillRect(6, -2, 8, 1);
-        ctx.fillRect(-14, -2, 8, 1);
+        ctx.fillStyle = '#2B3A4C';
+        ctx.beginPath();
+        ctx.moveTo(5.5, -2.2); ctx.lineTo(14.5, -2.6);
+        ctx.lineTo(14.5, 0.5); ctx.lineTo(5.5, 1.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-5.5, -2.2); ctx.lineTo(-14.5, -2.6);
+        ctx.lineTo(-14.5, 0.5); ctx.lineTo(-5.5, 1.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(215, 240, 255, 0.55)';
+        ctx.fillRect(6, -2.3, 8, 0.9);
+        ctx.fillRect(-14, -2.3, 8, 0.9);
 
-        // 3. Motor Pods at end of arms
+        // 3. Ducted Rotor Pods（ダクテッドファンポッド＋ダウンウォッシュ発光）
         ctx.fillStyle = '#334455';
-        ctx.fillRect(12, -4, 4, 6); // Front pod
-        ctx.fillRect(-16, -4, 4, 6); // Back pod
+        ctx.fillRect(12, -4, 4, 6);
+        ctx.fillRect(-16, -4, 4, 6);
+        ctx.fillStyle = '#5C7490';
+        ctx.fillRect(11.5, -4.2, 5, 1.6);
+        ctx.fillRect(-16.5, -4.2, 5, 1.6);
+        ctx.fillStyle = 'rgba(72, 232, 255, 0.55)';
+        ctx.fillRect(12.2, 1.8, 3.6, 1.2);
+        ctx.fillRect(-15.8, 1.8, 3.6, 1.2);
 
-        // 4. Attack Indicator / Glowing Optical Eye
+        // 4. Attack Indicator / Glowing Optical Eye（破片テスト契約: 最初のarcが中心(4,2)）
         const isAlerted = (this.state === 'attack' || this.state === 'kamikaze');
         const eyeColor = (isAlerted && this.blinkTimer % 8 < 4) ? '#FF2222' : '#FFCC00';
         ctx.save();
         ctx.shadowColor = eyeColor;
-        ctx.shadowBlur = 7;
+        ctx.shadowBlur = 9;
         ctx.fillStyle = eyeColor;
         ctx.beginPath();
         ctx.arc(4, 2, 2.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(4.5, 1.5, 0.9, 0, Math.PI * 2);
+        ctx.arc(4.5, 1.5, 1.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // 5. Underside Gun/Payload bay
+        // 5. Underside Micro-Turret / Payload Bay
         ctx.fillStyle = '#222222';
         ctx.fillRect(-2, 4, 6, 3);
         ctx.fillStyle = '#555555';
-        ctx.fillRect(4, 5, 3, 1); // Barrel pointing forward
+        ctx.fillRect(4, 5, 3, 1);
+        ctx.fillStyle = '#9FB6CE';
+        ctx.fillRect(4, 4.8, 4.2, 1.3);
 
-        // 6. Spinning Propellers (Above pods)
+        // 6. Spinning Propellers（モーションブラーディスク＋ハイライト）
         ctx.save();
-        ctx.fillStyle = 'rgba(200, 220, 255, 0.6)'; // Semi-transparent bright blue/white
-
-        // Front prop
-        // Simulate flat spinning disk from side
-        ctx.translate(14, -5);
+        ctx.fillStyle = 'rgba(180, 232, 255, 0.32)';
+        ctx.fillRect(6, -5.8, 16, 1.6);
+        ctx.fillRect(-22, -5.8, 16, 1.6);
+        ctx.fillStyle = 'rgba(220, 245, 255, 0.78)';
+        ctx.translate(14, -5.2);
         ctx.scale(Math.cos(this.propellerAngle), 1);
-        ctx.fillRect(-8, 0, 16, 1);
+        ctx.fillRect(-8.5, 0, 17, 1.2);
         ctx.restore();
 
         ctx.save();
-        ctx.fillStyle = 'rgba(200, 220, 255, 0.6)';
-        // Back prop (spins slightly offset or opposite for visual variety)
-        ctx.translate(-14, -5);
+        ctx.fillStyle = 'rgba(220, 245, 255, 0.78)';
+        ctx.translate(-14, -5.2);
         ctx.scale(Math.cos(this.propellerAngle + Math.PI / 2), 1);
-        ctx.fillRect(-8, 0, 16, 1);
+        ctx.fillRect(-8.5, 0, 17, 1.2);
         ctx.restore();
 
         ctx.restore();

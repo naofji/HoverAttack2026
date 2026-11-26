@@ -415,6 +415,7 @@ export class Carrier {
     _drawHull(ctx, x, drawY) {
         const deckW = this.platformRight - this.platformLeft;
         const deckX = x + this.platformLeft;
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
 
         ctx.save();
 
@@ -430,85 +431,150 @@ export class Carrier {
         ctx.fillStyle = '#00AAFF';
         ctx.fillRect(x + 28, drawY + 10, 8, 4);
 
-        // 2) 2020年代 HD-2D メタリックシェーディング＆着艦誘導灯オーバーレイ
-        if (typeof ctx.createLinearGradient === 'function') {
-            const hullShade = ctx.createLinearGradient(x, drawY + 14, x, drawY + 30);
-            hullShade.addColorStop(0, 'rgba(130, 195, 255, 0.28)');
-            hullShade.addColorStop(0.5, 'rgba(30, 70, 130, 0.04)');
-            hullShade.addColorStop(1, 'rgba(3, 10, 24, 0.56)');
-            ctx.fillStyle = hullShade;
-            ctx.fillRect(x + 4, drawY + 14, 56, 16);
-
-            const topShade = ctx.createLinearGradient(x, drawY + 8, x, drawY + 16);
-            topShade.addColorStop(0, 'rgba(255, 160, 175, 0.34)');
-            topShade.addColorStop(1, 'rgba(40, 4, 12, 0.42)');
-            ctx.fillStyle = topShade;
-            ctx.fillRect(x + 8, drawY + 8, 48, 8);
+        // 2) 2026年版 ステルス揚陸空母「HA-26 CARRIER」多面体造形
+        // 傾斜ステルス下部船体＋艦首・艦尾ノーズフェアリング
+        if (hasGrad) {
+            const hullGrad = ctx.createLinearGradient(x, drawY + 13, x, drawY + 31);
+            hullGrad.addColorStop(0.0, '#4674B8');
+            hullGrad.addColorStop(0.45, '#1D3E72');
+            hullGrad.addColorStop(1.0, '#0B1830');
+            ctx.fillStyle = hullGrad;
+        } else {
+            ctx.fillStyle = '#1F4278';
         }
+        ctx.beginPath();
+        ctx.moveTo(x + 4, drawY + 14);
+        ctx.lineTo(x + 60, drawY + 14);
+        ctx.lineTo(x + 65, drawY + 21);
+        ctx.lineTo(x + 58, drawY + 30.5);
+        ctx.lineTo(x + 6, drawY + 30.5);
+        ctx.lineTo(x - 1, drawY + 21);
+        ctx.closePath();
+        ctx.fill();
 
-        // パネルライン＆リムハイライト
-        ctx.fillStyle = 'rgba(180, 228, 255, 0.28)';
+        // 上部クリムゾン装甲フェアリング（面取り傾斜）
+        if (hasGrad) {
+            const topGrad = ctx.createLinearGradient(x, drawY + 7, x, drawY + 16);
+            topGrad.addColorStop(0.0, '#E84258');
+            topGrad.addColorStop(0.55, '#A81D32');
+            topGrad.addColorStop(1.0, '#4C0A16');
+            ctx.fillStyle = topGrad;
+        } else {
+            ctx.fillStyle = '#B8253A';
+        }
+        ctx.beginPath();
+        ctx.moveTo(x + 11, drawY + 7.5);
+        ctx.lineTo(x + 53, drawY + 7.5);
+        ctx.lineTo(x + 59, drawY + 15.5);
+        ctx.lineTo(x + 5, drawY + 15.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // 装甲パネルライン・キール陰影・リムハイライト
+        ctx.fillStyle = 'rgba(180, 228, 255, 0.34)';
         ctx.fillRect(x + 5, drawY + 14, 54, 1);
-        ctx.fillStyle = 'rgba(5, 12, 26, 0.45)';
-        ctx.fillRect(x + 18, drawY + 15, 1, 14);
-        ctx.fillRect(x + 45, drawY + 15, 1, 14);
-        ctx.fillRect(x + 4, drawY + 22, 56, 1);
-        ctx.fillStyle = 'rgba(255, 210, 215, 0.35)';
-        ctx.fillRect(x + 8, drawY + 8, 48, 1);
+        ctx.fillStyle = 'rgba(255, 200, 210, 0.42)';
+        ctx.fillRect(x + 11, drawY + 7.5, 42, 1);
+        ctx.fillStyle = 'rgba(5, 12, 26, 0.55)';
+        ctx.fillRect(x + 18, drawY + 15, 1.2, 15);
+        ctx.fillRect(x + 45, drawY + 15, 1.2, 15);
+        ctx.fillRect(x + 4, drawY + 22, 56, 1.2);
 
-        // 甲板上面の鏡面リム＆流れる着艦誘導灯
-        ctx.fillStyle = '#FFF0A8';
-        ctx.fillRect(deckX, drawY + 4, deckW, 1.5);
+        // 甲板: 傾斜デッキプレート＋鏡面リム＋流れる着艦誘導灯
+        if (hasGrad) {
+            const deckGrad = ctx.createLinearGradient(deckX, drawY + 3.5, deckX, drawY + 9);
+            deckGrad.addColorStop(0, '#FFE478');
+            deckGrad.addColorStop(0.5, '#D49A14');
+            deckGrad.addColorStop(1, '#7A5208');
+            ctx.fillStyle = deckGrad;
+        } else {
+            ctx.fillStyle = '#E0AA18';
+        }
+        ctx.beginPath();
+        ctx.moveTo(deckX - 1, drawY + 4);
+        ctx.lineTo(deckX + deckW + 1, drawY + 4);
+        ctx.lineTo(deckX + deckW - 1.5, drawY + 8.5);
+        ctx.lineTo(deckX + 1.5, drawY + 8.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#FFF7C2';
+        ctx.fillRect(deckX, drawY + 4, deckW, 1.3);
         const phase = Math.floor(Date.now() / 160) % 4;
         for (let i = 0; i < 4; i++) {
             const lx = deckX + 4 + i * ((deckW - 10) / 3);
-            ctx.fillStyle = (i === phase) ? '#2EE6FF' : 'rgba(46, 230, 255, 0.25)';
-            ctx.fillRect(lx, drawY + 6.5, 3, 1.5);
+            ctx.fillStyle = (i === phase) ? '#3EF2FF' : 'rgba(46, 230, 255, 0.25)';
+            ctx.fillRect(lx, drawY + 6.4, 3.2, 1.4);
         }
 
-        // ブリッジウィンドウ発光＋斜め反射
+        // 流線型コマンドブリッジ（キャノピー＋シアン発光＋斜め反射）
+        ctx.fillStyle = '#0D1C34';
+        ctx.beginPath();
+        ctx.moveTo(x + 26.5, drawY + 10);
+        ctx.lineTo(x + 37.5, drawY + 10);
+        ctx.lineTo(x + 36, drawY + 14.5);
+        ctx.lineTo(x + 28, drawY + 14.5);
+        ctx.closePath();
+        ctx.fill();
         ctx.shadowColor = '#2EE6FF';
-        ctx.shadowBlur = 7;
-        ctx.fillStyle = 'rgba(180, 248, 255, 0.72)';
-        ctx.fillRect(x + 29, drawY + 10.5, 4, 1.2);
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = '#38E8FF';
+        ctx.fillRect(x + 28, drawY + 10.7, 8, 2.6);
+        ctx.fillStyle = 'rgba(235, 253, 255, 0.85)';
+        ctx.fillRect(x + 29, drawY + 10.9, 4.5, 1.0);
         ctx.restore();
     }
 
     _drawEngines(ctx, x, drawY) {
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
         ctx.save();
         // ベースエンジンポッド（破片パーツと一致）
         ctx.fillStyle = '#2255AA';
         ctx.fillRect(x, drawY + 18, 8, 10);
         ctx.fillRect(x + 56, drawY + 18, 8, 10);
-        // メタリック陰影オーバーレイ
-        if (typeof ctx.createLinearGradient === 'function') {
-            const podShade = ctx.createLinearGradient(0, drawY + 18, 0, drawY + 28);
-            podShade.addColorStop(0, 'rgba(170, 220, 255, 0.32)');
-            podShade.addColorStop(1, 'rgba(4, 14, 34, 0.52)');
-            ctx.fillStyle = podShade;
-            ctx.fillRect(x, drawY + 18, 8, 10);
-            ctx.fillRect(x + 56, drawY + 18, 8, 10);
-        }
-        ctx.fillStyle = 'rgba(200, 235, 255, 0.38)';
-        ctx.fillRect(x, drawY + 18, 8, 1);
-        ctx.fillRect(x + 56, drawY + 18, 8, 1);
 
-        // Thruster plumes（2020年代加算プラズマ噴射）
-        const time = Date.now() / 130;
-        const glowOffset = Math.sin(time) * 2.2;
+        // 2026年版 ベクターVTOLタービンナセル（傾斜ダクトカウル＋推進リング）
+        for (const isLeft of [true, false]) {
+            const px = isLeft ? x : x + 56;
+            if (hasGrad) {
+                const podGrad = ctx.createLinearGradient(px, drawY + 16, px, drawY + 29);
+                podGrad.addColorStop(0, '#7AB2F0');
+                podGrad.addColorStop(0.5, '#2A5598');
+                podGrad.addColorStop(1, '#0D1F40');
+                ctx.fillStyle = podGrad;
+            } else {
+                ctx.fillStyle = '#2B5AA0';
+            }
+            ctx.beginPath();
+            ctx.moveTo(px + (isLeft ? 2 : 0), drawY + 16.5);
+            ctx.lineTo(px + (isLeft ? 8 : 6), drawY + 16.5);
+            ctx.lineTo(px + 9, drawY + 28.5);
+            ctx.lineTo(px - 1, drawY + 28.5);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(215, 242, 255, 0.55)';
+            ctx.fillRect(px + (isLeft ? 2 : 0.5), drawY + 17, 5.5, 1);
+            ctx.fillStyle = '#4CF4FF';
+            ctx.fillRect(px + 1, drawY + 27.2, 6, 1.4);
+        }
+
+        // Thruster plumes（2026年版 加算プラズマジェット＋ノズル光）
+        const time = Date.now() / 120;
+        const glowOffset = Math.sin(time) * 2.4;
         const nozzles = [
-            { nx: x + 4, ny: drawY + 28, len: 7 + glowOffset, w: 6 },
-            { nx: x + 60, ny: drawY + 28, len: 7 + glowOffset, w: 6 },
-            { nx: x + 23, ny: drawY + 30, len: 8 + glowOffset, w: 6 },
-            { nx: x + 41, ny: drawY + 30, len: 8 + glowOffset, w: 6 },
+            { nx: x + 4, ny: drawY + 28.5, len: 8.5 + glowOffset, w: 6.5 },
+            { nx: x + 60, ny: drawY + 28.5, len: 8.5 + glowOffset, w: 6.5 },
+            { nx: x + 23, ny: drawY + 30.5, len: 9.5 + glowOffset, w: 6.5 },
+            { nx: x + 41, ny: drawY + 30.5, len: 9.5 + glowOffset, w: 6.5 },
         ];
         ctx.globalCompositeOperation = 'lighter';
         for (const n of nozzles) {
-            if (typeof ctx.createLinearGradient === 'function') {
+            if (hasGrad) {
                 const g = ctx.createLinearGradient(n.nx, n.ny, n.nx, n.ny + n.len);
-                g.addColorStop(0, 'rgba(235, 253, 255, 0.95)');
-                g.addColorStop(0.45, 'rgba(46, 220, 255, 0.72)');
-                g.addColorStop(1, 'rgba(20, 120, 255, 0)');
+                g.addColorStop(0, 'rgba(245, 254, 255, 0.96)');
+                g.addColorStop(0.4, 'rgba(54, 228, 255, 0.78)');
+                g.addColorStop(1, 'rgba(20, 110, 255, 0)');
                 ctx.fillStyle = g;
             } else {
                 ctx.fillStyle = '#00CCFF';

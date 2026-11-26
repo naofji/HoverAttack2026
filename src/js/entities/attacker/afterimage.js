@@ -28,7 +28,7 @@ const TRAIL_LEN = RIVAL_AFTERIMAGE_COUNT * RIVAL_AFTERIMAGE_INTERVAL;
 /** 素通しするメソッド（draw.js と legs.js が実際に呼ぶものだけ）。 */
 const PASS_THROUGH = [
     'save', 'restore', 'translate', 'scale', 'rotate',
-    'beginPath', 'moveTo', 'lineTo', 'stroke', 'fill', 'fillRect', 'strokeRect',
+    'beginPath', 'moveTo', 'lineTo', 'closePath', 'stroke', 'fill', 'fillRect', 'strokeRect',
 ];
 /** 素通しするプロパティ（色以外。線の太さや端の形は本体と同じにしたい）。 */
 const PASS_THROUGH_PROPS = ['lineWidth', 'lineCap', 'lineJoin'];

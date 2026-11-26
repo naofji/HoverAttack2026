@@ -66,18 +66,18 @@ function hash01(n) {
     return ((h ^ (h >>> 13)) >>> 0) / 0xFFFFFFFF;
 }
 
-/** 面ごとの大気ライト（ゴッドレイ＆浮遊ダスト）の配色 */
+/** 面ごとの大気ライト（中景パララックス・ゴッドレイ・浮遊ダスト）の配色 */
 const ATMOSPHERE_PRESETS = {
-    cave: { ray: '110, 175, 255', dust: '180, 215, 255', rayAlpha: 0.055, count: 38 },
-    wet: { ray: '70, 220, 240', dust: '130, 245, 255', rayAlpha: 0.075, count: 44 },
-    snow: { ray: '190, 230, 255', dust: '230, 246, 255', rayAlpha: 0.070, count: 52 },
-    fog: { ray: '185, 200, 225', dust: '255, 195, 130', rayAlpha: 0.065, count: 46 },
-    machine: { ray: '120, 175, 255', dust: '160, 210, 255', rayAlpha: 0.050, count: 36 },
+    cave:    { ray: '115, 180, 255', dust: '235, 200, 150', fog: '30, 52, 92',   pillar: 'rgba(10, 15, 28, 0.42)', rim: 'rgba(110, 180, 255, 0.16)', rayAlpha: 0.068, count: 44 },
+    wet:     { ray: '65, 232, 238',  dust: '120, 250, 255', fog: '12, 66, 88',   pillar: 'rgba(5, 22, 34, 0.44)',  rim: 'rgba(70, 240, 235, 0.20)',  rayAlpha: 0.088, count: 52 },
+    snow:    { ray: '185, 234, 255', dust: '235, 248, 255', fog: '42, 78, 122',  pillar: 'rgba(12, 26, 46, 0.36)', rim: 'rgba(195, 240, 255, 0.24)', rayAlpha: 0.082, count: 58 },
+    fog:     { ray: '190, 205, 228', dust: '255, 195, 125', fog: '58, 68, 86',   pillar: 'rgba(18, 22, 32, 0.46)', rim: 'rgba(255, 185, 105, 0.16)', rayAlpha: 0.075, count: 50 },
+    machine: { ray: '105, 185, 255', dust: '150, 220, 255', fog: '16, 36, 72',   pillar: 'rgba(8, 14, 26, 0.50)',  rim: 'rgba(72, 210, 255, 0.22)',  rayAlpha: 0.068, count: 44 },
 };
 
 export class LightingPass {
     /**
-     * 遠景の直上・地形の奥に描くボリューメトリック光筋と浮遊ダスト。
+     * 遠景の直上・地形の奥に描く中景パララックス構造物・大気フォグ帯・ボリューメトリック光筋・浮遊ダスト。
      * カメラ空間の座標 (camX, camY) がすでに translate(-camX, -camY) されている前提で呼ぶ。
      */
     drawAtmosphere(ctx, camX, camY, width, height, backdropKind = 'cave', nowMs = Date.now()) {
@@ -85,26 +85,41 @@ export class LightingPass {
         const t = nowMs * 0.001;
 
         ctx.save();
+
+        // 0) 中景パララックスシルエット（視差 0.42: 遠景0.25と地形1.0の中間で奥行きを作る）
+        this._drawMidgroundParallax(ctx, camX, camY, width, height, backdropKind, preset, t);
+
+        // 0.5) ゆっくり漂う水平大気フォグ帯（深度感）
+        if (typeof ctx.createLinearGradient === 'function') {
+            const bandY = camY + height * 0.58 + Math.sin(t * 0.35) * 18;
+            const fogGrad = ctx.createLinearGradient(camX, bandY - 120, camX, camY + height);
+            fogGrad.addColorStop(0, `rgba(${preset.fog}, 0)`);
+            fogGrad.addColorStop(0.55, `rgba(${preset.fog}, 0.18)`);
+            fogGrad.addColorStop(1, `rgba(${preset.fog}, 0.04)`);
+            ctx.fillStyle = fogGrad;
+            ctx.fillRect(camX, bandY - 120, width, height - (bandY - camY) + 140);
+        }
+
         ctx.globalCompositeOperation = 'lighter';
 
-        // 1) 斜めに差し込むボリューメトリック光筋（視差 0.25）
-        const raySpacing = 340;
-        const parallaxX = camX * 0.25;
+        // 1) 斜めに差し込むボリューメトリック光筋（視差 0.32）
+        const raySpacing = 320;
+        const parallaxX = camX * 0.32;
         const firstIdx = Math.floor((parallaxX - 240) / raySpacing);
         const lastIdx = Math.ceil((parallaxX + width + 240) / raySpacing);
 
         for (let i = firstIdx; i <= lastIdx; i++) {
             const h1 = hash01(i * 97 + 13);
-            if (h1 < 0.35) continue;
+            if (h1 < 0.30) continue;
             const h2 = hash01(i * 193 + 7);
             const topX = camX + (i * raySpacing - parallaxX) + h2 * 120;
             const topY = camY - 20;
-            const beamW = 75 + h1 * 110;
-            const slant = 160 + h2 * 120;
+            const beamW = 80 + h1 * 120;
+            const slant = 165 + h2 * 125;
             const pulse = 0.72 + 0.28 * Math.sin(t * (0.45 + h2 * 0.35) + i * 1.7);
             const alpha = preset.rayAlpha * pulse;
 
-            const grad = ctx.createLinearGradient(topX, topY, topX + slant * 0.6, camY + height * 0.92);
+            const grad = ctx.createLinearGradient(topX, topY, topX + slant * 0.6, camY + height * 0.94);
             grad.addColorStop(0, `rgba(${preset.ray}, ${alpha})`);
             grad.addColorStop(0.55, `rgba(${preset.ray}, ${alpha * 0.45})`);
             grad.addColorStop(1, `rgba(${preset.ray}, 0)`);
@@ -119,9 +134,9 @@ export class LightingPass {
             ctx.fill();
         }
 
-        // 2) 視差つき浮遊ダスト（2層：遠景0.4x / 中景0.72x）
+        // 2) 視差つき浮遊ダスト（2層：遠景0.42x / 中景0.76x）
         for (let i = 0; i < preset.count; i++) {
-            const layer = (i % 2 === 0) ? 0.42 : 0.72;
+            const layer = (i % 2 === 0) ? 0.42 : 0.76;
             const hA = hash01(i * 31 + 1);
             const hB = hash01(i * 67 + 3);
             const hC = hash01(i * 131 + 9);
@@ -130,16 +145,112 @@ export class LightingPass {
 
             const sx = (((hA * width - camX * layer + driftX) % width) + width) % width;
             const sy = (((hB * height - camY * layer + driftY) % height) + height) % height;
-            const r = (layer > 0.6 ? 1.8 : 1.1) + hC * 1.2;
+            const r = (layer > 0.6 ? 1.9 : 1.1) + hC * 1.3;
             const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.2 + hB * 1.8) + i * 2.3));
 
-            ctx.fillStyle = `rgba(${preset.dust}, ${(0.12 + layer * 0.22) * twinkle})`;
+            ctx.fillStyle = `rgba(${preset.dust}, ${(0.14 + layer * 0.24) * twinkle})`;
             ctx.beginPath();
             ctx.arc(camX + sx, camY + sy, r, 0, Math.PI * 2);
             ctx.fill();
         }
 
         ctx.restore();
+    }
+
+    /** 中景パララックス（視差0.42）の巨大岩柱／氷結晶柱／工業鉄骨／要塞リブ構造 */
+    _drawMidgroundParallax(ctx, camX, camY, width, height, backdropKind, preset, t) {
+        const spacing = 420;
+        const px = camX * 0.42;
+        const py = camY * 0.18;
+        const firstIdx = Math.floor((px - 180) / spacing);
+        const lastIdx = Math.ceil((px + width + 180) / spacing);
+
+        for (let i = firstIdx; i <= lastIdx; i++) {
+            const h1 = hash01(i * 53 + 29);
+            if (h1 < 0.28) continue;
+            const h2 = hash01(i * 109 + 17);
+            const x = camX + (i * spacing - px) + h2 * 140;
+            const colW = 34 + h1 * 48;
+
+            if (backdropKind === 'machine') {
+                // 要塞リブ柱＋点滅ビーコン
+                ctx.fillStyle = preset.pillar;
+                ctx.fillRect(x, camY - 20, colW, height + 40);
+                ctx.fillStyle = preset.rim;
+                ctx.fillRect(x, camY - 20, 2, height + 40);
+                // 水平エネルギーダクト＆点滅LED
+                const ductY = camY + (((h2 * 380 - py) % height) + height) % height;
+                ctx.fillStyle = 'rgba(20, 32, 52, 0.55)';
+                ctx.fillRect(x - 10, ductY, colW + 20, 12);
+                const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.2 + i));
+                ctx.fillStyle = `rgba(56, 210, 255, ${0.42 * pulse})`;
+                ctx.fillRect(x + colW * 0.5 - 3, ductY + 4, 6, 4);
+            } else if (backdropKind === 'fog') {
+                // 工場の鉄骨柱と斜め桁
+                ctx.fillStyle = preset.pillar;
+                ctx.fillRect(x, camY - 20, 14, height + 40);
+                ctx.fillRect(x + colW, camY - 20, 14, height + 40);
+                ctx.strokeStyle = preset.pillar;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                const braceStart = camY - ((py % 90) + 90) % 90;
+                for (let y = braceStart; y < camY + height + 90; y += 90) {
+                    ctx.moveTo(x + 12, y); ctx.lineTo(x + colW + 2, y + 70);
+                    ctx.moveTo(x + colW + 2, y); ctx.lineTo(x + 12, y + 70);
+                }
+                ctx.stroke();
+                ctx.fillStyle = preset.rim;
+                ctx.fillRect(x, camY - 20, 2, height + 40);
+            } else if (backdropKind === 'snow') {
+                // 巨大な氷河クリスタル柱（上端から斜めに伸びる結晶）
+                const topW = colW * 1.1;
+                const midW = colW * 0.55;
+                ctx.fillStyle = preset.pillar;
+                ctx.beginPath();
+                ctx.moveTo(x - topW / 2, camY - 20);
+                ctx.lineTo(x + topW / 2, camY - 20);
+                ctx.lineTo(x + midW / 2, camY + height * 0.55);
+                ctx.lineTo(x + topW * 0.45, camY + height + 20);
+                ctx.lineTo(x - topW * 0.45, camY + height + 20);
+                ctx.lineTo(x - midW / 2, camY + height * 0.55);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = preset.rim;
+                ctx.beginPath();
+                ctx.moveTo(x - topW / 2, camY - 20);
+                ctx.lineTo(x - topW / 2 + 5, camY - 20);
+                ctx.lineTo(x - midW / 2 + 4, camY + height * 0.55);
+                ctx.lineTo(x - topW * 0.45 + 5, camY + height + 20);
+                ctx.lineTo(x - topW * 0.45, camY + height + 20);
+                ctx.lineTo(x - midW / 2, camY + height * 0.55);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                // cave / wet: 巨大鍾乳石柱シルエット＋環境リム
+                const waist = colW * 0.52;
+                const midY = camY + height * (0.35 + h2 * 0.3);
+                ctx.fillStyle = preset.pillar;
+                ctx.beginPath();
+                ctx.moveTo(x - colW * 0.7, camY - 20);
+                ctx.lineTo(x + colW * 0.7, camY - 20);
+                ctx.lineTo(x + waist * 0.5, midY);
+                ctx.lineTo(x + colW * 0.85, camY + height + 20);
+                ctx.lineTo(x - colW * 0.85, camY + height + 20);
+                ctx.lineTo(x - waist * 0.5, midY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = preset.rim;
+                ctx.beginPath();
+                ctx.moveTo(x - colW * 0.7, camY - 20);
+                ctx.lineTo(x - colW * 0.7 + 4, camY - 20);
+                ctx.lineTo(x - waist * 0.5 + 3, midY);
+                ctx.lineTo(x - colW * 0.85 + 4, camY + height + 20);
+                ctx.lineTo(x - colW * 0.85, camY + height + 20);
+                ctx.lineTo(x - waist * 0.5, midY);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
     }
 
     /**

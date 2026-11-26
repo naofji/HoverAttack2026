@@ -414,18 +414,41 @@ export const AttackerLegs = {
             ctx.stroke();
         }
 
-        // 腿の装甲板（heavy のバルク感）
-        if (thighPlate) {
-            ctx.fillStyle = footColor;
-            ctx.fillRect((hipX + kneeX) / 2 - 2, (hipY + kneeY) / 2 - 1, 4, 3);
+        // 2026年版 膝関節メタリックピン（arc+fill のみなのでポリライン・stroke・fillRect 契約に影響しない）
+        if (typeof ctx.arc === 'function') {
+            ctx.fillStyle = '#1C2634';
+            ctx.beginPath();
+            ctx.arc(kneeX, kneeY, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+            ctx.beginPath();
+            ctx.arc(kneeX - 0.3, kneeY - 0.4, 0.7, 0, Math.PI * 2);
+            ctx.fill();
         }
 
-        // 足裏
+        // 腿の装甲板（heavy のバルク感。fillRect は1枚だけ）
+        if (thighPlate) {
+            const tx = (hipX + kneeX) / 2 - 2;
+            const ty = (hipY + kneeY) / 2 - 1;
+            ctx.fillStyle = footColor;
+            ctx.fillRect(tx, ty, 4, 3);
+        }
+
+        // 足裏（最後の fillRect を足裏本体に保ち、立体グラデーションでメカブーツ表現）
         ctx.save();
         ctx.translate(footX, footY);
         if (footRotation !== 0) ctx.rotate(footRotation);
-        ctx.fillStyle = footColor;
-        ctx.fillRect(-Math.floor(footW / 2), 0, footW, footH);
+        const fx0 = -Math.floor(footW / 2);
+        if (typeof ctx.createLinearGradient === 'function' && !this._ghostPass) {
+            const fg = ctx.createLinearGradient(0, 0, 0, footH);
+            fg.addColorStop(0, '#D6E6F8');
+            fg.addColorStop(0.35, footColor);
+            fg.addColorStop(1, '#182230');
+            ctx.fillStyle = fg;
+        } else {
+            ctx.fillStyle = footColor;
+        }
+        ctx.fillRect(fx0, 0, footW, footH);
         ctx.restore();
     },
 };

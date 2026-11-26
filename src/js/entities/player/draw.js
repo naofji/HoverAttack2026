@@ -239,37 +239,191 @@ export const PlayerDraw = {
         ctx.fillStyle = '#FF6600';
         ctx.fillRect(2, (isCrouched ? 10 : 12) + crouchOffset, 4, 2);
 
-        // 2) 2020年代 HD-2D シェーディング重ね塗り（メタリック勾配・リムライト・発光バイザー）
-        if (typeof ctx.createLinearGradient === 'function') {
-            const bodyShade = ctx.createLinearGradient(5, bodyY, 15, bodyY + bodyH);
-            bodyShade.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
-            bodyShade.addColorStop(0.55, 'rgba(180, 215, 245, 0.05)');
-            bodyShade.addColorStop(1, 'rgba(18, 36, 62, 0.42)');
-            ctx.fillStyle = bodyShade;
-            ctx.fillRect(5, bodyY, 10, bodyH);
+        // 2) 2026年版 タクティカル・ホバーフレーム「HA-26」多面体メカ造形
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
 
-            const bpShade = ctx.createLinearGradient(2, 5 + crouchOffset, 6, 5 + crouchOffset + bpH);
-            bpShade.addColorStop(0, 'rgba(220, 240, 255, 0.25)');
-            bpShade.addColorStop(1, 'rgba(10, 22, 42, 0.48)');
-            ctx.fillStyle = bpShade;
-            ctx.fillRect(2, 5 + crouchOffset, 4, bpH);
+        // 2a) ベクタード・ホバーウイング＆スラスターパック
+        ctx.fillStyle = '#334862';
+        ctx.beginPath();
+        ctx.moveTo(2, 5 + crouchOffset);
+        ctx.lineTo(-2.5, 2 + crouchOffset);
+        ctx.lineTo(-1, 7.5 + crouchOffset);
+        ctx.lineTo(2, 5 + bpH + crouchOffset);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(130, 225, 255, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(2, 5 + crouchOffset);
+        ctx.lineTo(-2.5, 2 + crouchOffset);
+        ctx.lineTo(-1.5, 3.2 + crouchOffset);
+        ctx.lineTo(2, 6 + crouchOffset);
+        ctx.closePath();
+        ctx.fill();
+
+        if (hasGrad) {
+            const bpGrad = ctx.createLinearGradient(1.5, 5 + crouchOffset, 6, 5 + crouchOffset + bpH);
+            bpGrad.addColorStop(0, '#6B829E');
+            bpGrad.addColorStop(0.55, '#3D4F68');
+            bpGrad.addColorStop(1, '#1B273A');
+            ctx.fillStyle = bpGrad;
+        } else {
+            ctx.fillStyle = '#4B5E78';
         }
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(5, bodyY, 10, 1);
-        ctx.fillRect(6, crouchOffset, 7, 1);
-        ctx.fillStyle = 'rgba(22, 42, 68, 0.72)';
-        ctx.fillRect(6, bodyY + 4, 8, 1);
-        ctx.fillStyle = 'rgba(46, 230, 255, 0.80)';
-        ctx.fillRect(11, bodyY + 2, 3, 1.5);
-        // バイザー発光＆鏡面ハイライト
+        ctx.beginPath();
+        ctx.moveTo(1.5, 5.5 + crouchOffset);
+        ctx.lineTo(5.5, 4.5 + crouchOffset);
+        ctx.lineTo(6, 5 + bpH + crouchOffset);
+        ctx.lineTo(1.5, 5 + bpH + crouchOffset);
+        ctx.closePath();
+        ctx.fill();
+
+        // ノズルベル＆熱発光コア
+        const nozY = (isCrouched ? 10 : 12) + crouchOffset;
+        ctx.fillStyle = '#253244';
+        ctx.beginPath();
+        ctx.moveTo(1.5, nozY);
+        ctx.lineTo(6, nozY);
+        ctx.lineTo(6.5, nozY + 2.5);
+        ctx.lineTo(1, nozY + 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = this.hovering ? '#5CF2FF' : '#FF8833';
+        ctx.fillRect(2, nozY + 1, 3.8, 1.3);
+
+        // 2b) 胴体: 面取りチェストアーマー＋ダーク腰フレーム
+        if (hasGrad) {
+            const chestGrad = ctx.createLinearGradient(4, bodyY, 16, bodyY + bodyH);
+            chestGrad.addColorStop(0.0, '#FFFFFF');
+            chestGrad.addColorStop(0.45, '#DCE8F5');
+            chestGrad.addColorStop(0.85, '#8FA5BF');
+            chestGrad.addColorStop(1.0, '#445873');
+            ctx.fillStyle = chestGrad;
+        } else {
+            ctx.fillStyle = '#E6EEF8';
+        }
+        ctx.beginPath();
+        ctx.moveTo(5.5, bodyY - 0.5);
+        ctx.lineTo(14.5, bodyY);
+        ctx.lineTo(16.2, bodyY + 3.5);
+        ctx.lineTo(14.5, bodyY + bodyH - 2);
+        ctx.lineTo(5.5, bodyY + bodyH - 1.5);
+        ctx.lineTo(4.5, bodyY + 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // 胸部ダーク装甲ブロック＆戦術ブルーライン
+        ctx.fillStyle = '#223654';
+        ctx.beginPath();
+        ctx.moveTo(7, bodyY + 1);
+        ctx.lineTo(15.2, bodyY + 2);
+        ctx.lineTo(14.2, bodyY + Math.min(6, bodyH - 2));
+        ctx.lineTo(7, bodyY + Math.min(5.5, bodyH - 2));
+        ctx.closePath();
+        ctx.fill();
+
+        // 腰部ガンメタルフレーム＆フロントアーマー
+        ctx.fillStyle = '#2A3648';
+        ctx.fillRect(6, bodyY + bodyH - 3.2, 8.5, 3.4);
+        ctx.fillStyle = '#C8D8EA';
+        ctx.beginPath();
+        ctx.moveTo(9, bodyY + bodyH - 3);
+        ctx.lineTo(14.8, bodyY + bodyH - 2.6);
+        ctx.lineTo(14, bodyY + bodyH + 0.5);
+        ctx.lineTo(9.5, bodyY + bodyH + 0.3);
+        ctx.closePath();
+        ctx.fill();
+
+        // 胸部リアクターコアスリット（シアン発光）
         ctx.save();
         ctx.shadowColor = '#2EE6FF';
-        ctx.shadowBlur = 6;
-        ctx.fillStyle = '#36EEFF';
-        ctx.fillRect(10.5, 1.2 + crouchOffset, 2.5, 1.2);
+        ctx.shadowBlur = 5;
+        ctx.fillStyle = '#5CF2FF';
+        ctx.fillRect(11.5, bodyY + 2.5, 3.2, 1.5);
         ctx.restore();
-        ctx.fillStyle = '#FFE08A';
-        ctx.fillRect(3, (isCrouched ? 10.5 : 12.5) + crouchOffset, 2, 1);
+
+        // 角度付きショルダーアーマー
+        if (hasGrad) {
+            const shGrad = ctx.createLinearGradient(5, bodyY - 1, 12, bodyY + 5);
+            shGrad.addColorStop(0, '#FFFFFF');
+            shGrad.addColorStop(0.6, '#B8CEE6');
+            shGrad.addColorStop(1, '#4C6482');
+            ctx.fillStyle = shGrad;
+        } else {
+            ctx.fillStyle = '#D4E4F5';
+        }
+        ctx.beginPath();
+        ctx.moveTo(4.2, bodyY + 0.5);
+        ctx.lineTo(10.5, bodyY - 1.2);
+        ctx.lineTo(12, bodyY + 3.2);
+        ctx.lineTo(5.5, bodyY + 4.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1E88E5';
+        ctx.fillRect(5.8, bodyY + 1.2, 4.5, 1.2);
+
+        // 2c) 頭部: 面取りヘルメット＋V字ブレードアンテナ＋発光光学バイザー
+        // ブレードアンテナ（後方へ鋭く伸びる）
+        ctx.fillStyle = '#E8F4FF';
+        ctx.beginPath();
+        ctx.moveTo(9.5, crouchOffset + 0.5);
+        ctx.lineTo(5.2, crouchOffset - 3.6);
+        ctx.lineTo(7.4, crouchOffset - 3.2);
+        ctx.lineTo(11.2, crouchOffset + 0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#38D9FF';
+        ctx.beginPath();
+        ctx.moveTo(9.8, crouchOffset + 0.4);
+        ctx.lineTo(6.6, crouchOffset - 2.6);
+        ctx.lineTo(7.4, crouchOffset - 2.4);
+        ctx.lineTo(10.6, crouchOffset + 0.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // ヘルメット本体
+        if (hasGrad) {
+            const headGrad = ctx.createLinearGradient(5.5, crouchOffset - 0.8, 14.5, crouchOffset + 5.2);
+            headGrad.addColorStop(0, '#FFFFFF');
+            headGrad.addColorStop(0.55, '#CEDDF0');
+            headGrad.addColorStop(1, '#5D7491');
+            ctx.fillStyle = headGrad;
+        } else {
+            ctx.fillStyle = '#DCE6F2';
+        }
+        ctx.beginPath();
+        ctx.moveTo(6.2, crouchOffset + 0.4);
+        ctx.lineTo(12.2, crouchOffset - 0.8);
+        ctx.lineTo(14.8, crouchOffset + 1.2);
+        ctx.lineTo(14.0, crouchOffset + 4.8);
+        ctx.lineTo(6.5, crouchOffset + 4.8);
+        ctx.lineTo(5.2, crouchOffset + 2.8);
+        ctx.closePath();
+        ctx.fill();
+
+        // バイザーベース（黒縁）＋発光光学スリット
+        ctx.fillStyle = '#091524';
+        ctx.beginPath();
+        ctx.moveTo(9.8, crouchOffset + 1.0);
+        ctx.lineTo(14.4, crouchOffset + 1.3);
+        ctx.lineTo(13.8, crouchOffset + 3.6);
+        ctx.lineTo(9.5, crouchOffset + 3.2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.save();
+        ctx.shadowColor = '#2EE6FF';
+        ctx.shadowBlur = 7;
+        ctx.fillStyle = '#3EF2FF';
+        ctx.beginPath();
+        ctx.moveTo(10.2, crouchOffset + 1.4);
+        ctx.lineTo(14.1, crouchOffset + 1.6);
+        ctx.lineTo(13.6, crouchOffset + 2.9);
+        ctx.lineTo(10.0, crouchOffset + 2.7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(11.4, crouchOffset + 1.5, 1.8, 0.8);
+        ctx.restore();
 
         // Legs
         this._drawLegs(ctx, isCrouched);
@@ -304,12 +458,24 @@ export const PlayerDraw = {
             ctx.lineTo(j.kx, j.ky);
             ctx.lineTo(j.fx, j.fy);
             ctx.stroke();
+
+            // 膝ガード装甲（2026メカディテール）
+            ctx.fillStyle = '#2B3B52';
+            ctx.fillRect(j.kx - 1.5, j.ky - 1.5, 3, 3);
+            ctx.fillStyle = '#E6F2FF';
+            ctx.fillRect(j.kx - 1, j.ky - 1.5, 2, 1.2);
         }
 
-        // Feet
+        // Feet（メカブーツ）
         ctx.fillStyle = '#888888';
         ctx.fillRect(4, 21, 5, 3);
         ctx.fillRect(9, 21, 5, 3);
+        ctx.fillStyle = '#33465E';
+        ctx.fillRect(3.5, 21.8, 5.8, 2.2);
+        ctx.fillRect(9, 21.8, 5.8, 2.2);
+        ctx.fillStyle = '#B8D4F0';
+        ctx.fillRect(4.5, 21, 4.5, 1);
+        ctx.fillRect(9.5, 21, 4.5, 1);
     },
 
     /**
@@ -415,7 +581,7 @@ export const PlayerDraw = {
     _drawSingleLeg(ctx, joint) {
         const { isNear, hipX, hipY, kx, ky, fx, fy, hoverSwing } = joint;
 
-        // Leg stroke
+        // Leg stroke（破片ポリラインテストと完全一致）
         ctx.strokeStyle = isNear ? '#DDDDDD' : '#AAAAAA';
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
@@ -426,7 +592,21 @@ export const PlayerDraw = {
         ctx.lineTo(fx, fy);
         ctx.stroke();
 
-        // Foot
+        // 2026メカ脚アーマー（ダークフレーム影・膝ガード・脛ハイライト）
+        ctx.strokeStyle = isNear ? '#FFFFFF' : '#B8C8DC';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(hipX + 0.6, hipY);
+        ctx.lineTo(kx + 0.8, ky);
+        ctx.stroke();
+
+        // 膝ガード装甲
+        ctx.fillStyle = isNear ? '#2B3E58' : '#1E2C40';
+        ctx.fillRect(kx - 1.4, ky - 1.4, 2.8, 2.6);
+        ctx.fillStyle = isNear ? '#E8F4FF' : '#9EB4CE';
+        ctx.fillRect(kx - 0.8, ky - 1.4, 2.2, 1.1);
+
+        // Foot（傾斜SFメカブーツ）
         ctx.fillStyle = isNear ? '#888888' : '#666666';
         ctx.save();
         ctx.translate(fx, fy);
@@ -434,6 +614,17 @@ export const PlayerDraw = {
             ctx.rotate(hoverSwing * Math.PI / 6);
         }
         ctx.fillRect(-2, 0, 5, 2);
+        ctx.fillStyle = isNear ? '#2D415C' : '#1E2D42';
+        ctx.beginPath();
+        ctx.moveTo(-2.5, 0.2);
+        ctx.lineTo(2.4, -0.3);
+        ctx.lineTo(4.0, 1.5);
+        ctx.lineTo(3.5, 2.4);
+        ctx.lineTo(-2.5, 2.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = isNear ? '#D6E6F8' : '#8FA6C0';
+        ctx.fillRect(-1.8, -0.3, 3.6, 1);
         ctx.restore();
     },
 
@@ -468,18 +659,51 @@ export const PlayerDraw = {
         }
         ctx.rotate(rawAngle);
 
-        // Tube
-        ctx.fillStyle = '#666666';
-        ctx.fillRect(-8, -2, 22, 4);
-        // Muzzle
-        ctx.fillStyle = '#444444';
-        ctx.fillRect(11, -3, 4, 6);
-        // Shoulder mount
-        ctx.fillStyle = '#999999';
-        ctx.fillRect(-3, -3, 6, 6);
-        // Detail stripe
-        ctx.fillStyle = '#808080';
-        ctx.fillRect(-6, -1, 16, 2);
+        // 2026年版 タクティカル・レール誘導ミサイルランチャー
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        if (hasGrad) {
+            const g = ctx.createLinearGradient(0, -3, 0, 3);
+            g.addColorStop(0, '#9FB4CC');
+            g.addColorStop(0.5, '#4C5E74');
+            g.addColorStop(1, '#1E2A3A');
+            ctx.fillStyle = g;
+        } else {
+            ctx.fillStyle = '#556677';
+        }
+        // メインランチャー本体（面取りシュラウド）
+        ctx.beginPath();
+        ctx.moveTo(-8.5, -2.5);
+        ctx.lineTo(13, -2.5);
+        ctx.lineTo(15.2, -1.6);
+        ctx.lineTo(15.2, 2.2);
+        ctx.lineTo(12.5, 2.6);
+        ctx.lineTo(-7.5, 2.4);
+        ctx.lineTo(-9.2, 1.4);
+        ctx.closePath();
+        ctx.fill();
+
+        // マズルブレーキ＆後部排気コーン
+        ctx.fillStyle = '#253244';
+        ctx.fillRect(11.5, -3.2, 4, 6.4);
+        ctx.fillStyle = '#1B2534';
+        ctx.beginPath();
+        ctx.moveTo(-8.5, -2.2);
+        ctx.lineTo(-10.5, -3.2);
+        ctx.lineTo(-10.5, 3.0);
+        ctx.lineTo(-8.5, 2.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // ショルダーマウント＆上部光学サイト
+        ctx.fillStyle = '#C4D6EA';
+        ctx.fillRect(-3.2, -3.4, 6.4, 6.4);
+        ctx.fillStyle = '#2A3A50';
+        ctx.fillRect(-2, -4.6, 4.5, 1.5);
+        // 誘導シアンレールライン＆照準ドット
+        ctx.fillStyle = '#3EF2FF';
+        ctx.fillRect(-5, -0.7, 15.5, 1.2);
+        ctx.fillStyle = '#FF9933';
+        ctx.fillRect(1.5, -4.3, 1.4, 1);
 
         ctx.restore();
     },
@@ -498,18 +722,49 @@ export const PlayerDraw = {
         }
         ctx.rotate(rawAngle);
 
-        // Receiver / Body
-        ctx.fillStyle = '#777777';
-        ctx.fillRect(-2, -2, 7, 5);
-        // Barrel (shorter and thinner than bazooka)
-        ctx.fillStyle = '#666666';
-        ctx.fillRect(5, -1, 6, 2);
-        // Magazine (vertical box)
-        ctx.fillStyle = '#555555';
-        ctx.fillRect(0, 2, 3, 4);
-        // Stock / Grip
-        ctx.fillStyle = '#888888';
-        ctx.fillRect(-4, -1, 3, 3);
+        // 2026年版 ブルパップ・パルスマシンガン
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        if (hasGrad) {
+            const g = ctx.createLinearGradient(0, -2.5, 0, 3.5);
+            g.addColorStop(0, '#B0C4DA');
+            g.addColorStop(0.55, '#4A5B70');
+            g.addColorStop(1, '#1F2A38');
+            ctx.fillStyle = g;
+        } else {
+            ctx.fillStyle = '#5C6E82';
+        }
+        // レシーバー本体
+        ctx.beginPath();
+        ctx.moveTo(-4.5, -1.6);
+        ctx.lineTo(5.8, -2.4);
+        ctx.lineTo(6.5, 2.6);
+        ctx.lineTo(-4.5, 2.4);
+        ctx.closePath();
+        ctx.fill();
+
+        // バレル＆放熱シュラウド＋フラッシュハイダー
+        ctx.fillStyle = '#39485C';
+        ctx.fillRect(5.5, -1.5, 6.8, 2.6);
+        ctx.fillStyle = '#1E2938';
+        ctx.fillRect(11.5, -1.8, 2.2, 3.2);
+        ctx.fillStyle = '#D0E4F8';
+        ctx.fillRect(6.2, -1.3, 4.8, 0.8);
+
+        // 傾斜マガジン
+        ctx.fillStyle = '#2A3648';
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(3, 2);
+        ctx.lineTo(4.2, 6);
+        ctx.lineTo(1.2, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // 上部リフレックスサイト（シアン発光ドット）
+        ctx.fillStyle = '#1E2B3D';
+        ctx.fillRect(0.5, -3.5, 3.5, 1.3);
+        ctx.fillStyle = '#3EF2FF';
+        ctx.fillRect(2.2, -3.2, 1.4, 0.8);
 
         ctx.restore();
     },
