@@ -9,7 +9,10 @@
 import { SOLID } from './chunks.js';
 import { bounceOffTown } from '../../utils/grenadePhysics.js';
 import { surfaceNormal } from './surfaceNormal.js';
-import { TOWN_PROJECTILE_IMPACT, TOWN_SWEEP_STEP, TOWN_BOUNCE_NORMAL_RADIUS } from '../../utils/Constants.js';
+import {
+    TOWN_PROJECTILE_IMPACT, TOWN_SWEEP_STEP, TOWN_BOUNCE_NORMAL_RADIUS,
+    PLANT_PASS_CHIP_RADIUS, PLANT_PASS_CHIP_STEP,
+} from '../../utils/Constants.js';
 
 const NONE = new Set();
 
@@ -47,7 +50,11 @@ export const TownProjectiles = {
         const y0 = p._prevY !== undefined ? p._prevY : p.y - (p.vy || 0);
         let st = this._projState.get(p);
         if (!st) {
-            st = { ignore: new Set(this.buildingsAt(x0, y0).map((b) => b.id)), thin: new Set() };
+            st = {
+                ignore: new Set(this.buildingsAt(x0, y0).map((b) => b.id)),
+                thin: new Set(),
+                softChip: new Map(),
+            };
             this._projState.set(p, st);
         }
         const n = Math.max(1, Math.ceil(Math.hypot(p.x - x0, p.y - y0) / TOWN_SWEEP_STEP));
@@ -61,10 +68,26 @@ export const TownProjectiles = {
             const px = x0 + ((p.x - x0) * s) / n;
             const py = y0 + ((p.y - y0) * s) / n;
             for (const b of this.buildingsAt(px, py)) {
-                if (st.ignore.has(b.id)) continue;
                 const k = this.cellAt(b, px, py);
                 if (k < 0 || !b.cells[k]) continue;
-                if (b.cells[k] & SOLID) {
+                const solid = (b.cells[k] & SOLID) !== 0;
+                if (b.soft && !solid) {
+                    // 4面の草（苔・低いシダ・壁の草・天井の蔓）: 弾・ミサイル・グレネードが通過しつつ通り道が削れる。
+                    // 弾を止めないので発射位置の ignore 対象にしない。軌道プレビュー（p.preview）だけは副作用を出さない。
+                    if (!p.preview) {
+                        const r = PLANT_PASS_CHIP_RADIUS[p.townKind] ?? spec.chip;
+                        if (r > 0) {
+                            const last = st.softChip.get(b.id);
+                            if (!last || Math.hypot(px - last.x, py - last.y) >= PLANT_PASS_CHIP_STEP) {
+                                st.softChip.set(b.id, { x: px, y: py });
+                                this.chip(b, px, py, r * this.chipScale);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if (st.ignore.has(b.id)) continue;
+                if (solid) {
                     if (spec.bounce) {
                         // 壁に入る一歩手前の点まで戻し、動いた軸で側面（横）か上面（縦）かを見て跳ね返す。
                         // 欠かさず火もつけない。その tick の残りの距離は動かさない（次の tick から新しい速度で進む）

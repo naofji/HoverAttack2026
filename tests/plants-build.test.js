@@ -20,13 +20,17 @@ const builds = {
 };
 
 for (const [name, build] of Object.entries(builds)) {
-    test(`${name}: かけらは全部「植物の厚い壁」（弾が止まり、燃えず、爆発物でもない）`, () => {
+    const expectCell = name === 'tallFern' ? (MAT_PLANT | SOLID) : MAT_PLANT;
+    const label = name === 'tallFern'
+        ? '「植物の厚い壁」（木なので弾が止まり、燃えず、爆発物でもない）'
+        : '「通過できる草」（弾・ミサイル・グレネードが通過しつつ削れ、燃えず、爆発物でもない）';
+    test(`${name}: かけらは全部${label}`, () => {
         each((rng) => {
             const b = build(rng);
             assert.ok(b, '大きな余裕を渡せば必ず作れる');
             const { cells } = rasterizeParts(b.parts, b.w, b.h);
             assert.ok(cells.some((v) => v), 'かけらが1つも無い');
-            for (const v of cells) if (v) assert.equal(v, MAT_PLANT | SOLID);
+            for (const v of cells) if (v) assert.equal(v, expectCell);
         });
     });
 

@@ -243,7 +243,7 @@ export const CombatActions = {
         // 2面の Orb でも跳ね返る（本物と同じ sweepProjectileAgainstOrbs。予測のあいだ Orb は止まっているものとして扱う）
         const sweepOrbs = !!(this.orbs && this.orbs.length > 0);
         const virtual = sweepTown || sweepOrbs
-            ? { x, y, vx, vy, alive: true, townKind: 'grenade', isPlayerOwned: true } : null;
+            ? { x, y, vx, vy, alive: true, townKind: 'grenade', isPlayerOwned: true, preview: true } : null;
 
         for (let i = 0; i < GRENADE_LIFETIME; i++) {
             const g = virtual || { x, y, vx, vy };

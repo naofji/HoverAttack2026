@@ -8,8 +8,9 @@ import { TILE_SIZE } from './core.js';
 // --- 4面の植物（苔とシダ）---
 // 3面の町の仕組み（world/town/）に、燃えない・誘爆しない壊せる植物を載せる。絵は world/town/plants.js、
 // 置き場所は world/town/generatePlants.js。STAGE_ENVIRONMENTS の props: 'ferns' の面だけに置く。
-// 弾の止まり方・欠け方・落ち方は町と同じ（TOWN_PROJECTILE_IMPACT の表、TOWN_CHIP_JAGGED など）。
-// 植物は全部「厚い壁」にした: 弾がすり抜けるのに欠けるのでは、壊れることに筋が通らない（ユーザーの指摘）。
+// 4面の植物（苔・低いシダ・壁の草・天井の蔓）は「草」として弾・ミサイル・グレネードが通過し、
+// 通り道が削れる（非 SOLID）。高いシダ（tallFern＝ヤシの木状の木）だけはこれまで通り厚い壁（SOLID）で
+// 弾・ミサイルが止まり、グレネードが跳ね返る。
 // 床の植物の混ぜ方。tall 以外の残りが苔。自機・アタッカーの高さは 24px（PLAYER_HEIGHT）で、
 // 苔は 4〜8px、低いシダは 24px 未満、高いシダは 24px を超える（絵は地面に 4px 埋まるので、見える高さは 1段ぶん引く）
 export const PLANT_FLOOR_MIX = { tall: 0.15, low: 0.3 };
@@ -33,6 +34,13 @@ export const PLANT_CEIL_CHANCE = 0.35;
 // 当たったとき・落ちた破片が砕けたときに出す葉の粒の数（画面の中だけ）
 export const PLANT_LEAF_PARTICLES_HIT = 4;
 export const PLANT_LEAF_PARTICLES_FALL = 8;
+// 4面の草（非 SOLID の soft 植物）を弾・ミサイル・グレネードが通過するときに削る半径（px）と再削り間隔（px）
+export const PLANT_PASS_CHIP_RADIUS = {
+    bullet: 4,
+    missile: 6,
+    grenade: 5,
+};
+export const PLANT_PASS_CHIP_STEP = 8;
 
 // --- 5面の雪の木 ---
 // 4面の植物（上）と同じ Town の仕組み（燃えない・誘爆しない・壊せる・弾が止まる）に、雪をかぶった木を載せる。

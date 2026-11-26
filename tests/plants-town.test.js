@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SeededRNG } from '../src/js/utils/SeededRNG.js';
 import { Town } from '../src/js/world/town/Town.js';
-import { buildTallFern, buildLowFern, buildMoss } from '../src/js/world/town/plants.js';
+import { buildTallFern, buildLowFern, buildMoss, buildWallPlant, buildHangingVine } from '../src/js/world/town/plants.js';
 import { MAT_PLANT, SOLID } from '../src/js/world/town/chunks.js';
 import { PLANT_LEAF_PARTICLE_COLORS, PLANT_CHAR_EDGE, TOWN_CHAR_EDGE } from '../src/js/world/town/palette.js';
 import { audioManager } from '../src/js/audio/AudioManager.js';
@@ -200,4 +200,54 @@ test('穴の縁は暗い緑（町の茶色の焦げは、植物が焼けたよ�
     const colors = b.ctx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
     assert.ok(colors.includes(PLANT_CHAR_EDGE), '縁に暗い緑を重ねていない');
     assert.ok(!colors.includes(TOWN_CHAR_EDGE), '町の焦げ色を重ねた');
+});
+
+test('4面の草（低いシダ・苔・壁の草・天井の蔓）は弾・ミサイル・グレネードが通過し、通り道が削れる', () => {
+    const grassBuilders = [
+        ['lowFern', () => plantSpec(buildLowFern(new SeededRNG(2), { maxH: 400 }))],
+        ['moss', () => plantSpec(buildMoss(new SeededRNG(2), { maxW: 40 }))],
+        ['wallPlant', () => {
+            const b = buildWallPlant(new SeededRNG(4), { maxReach: 64, maxH: 64 });
+            return { site: 'wall', style: 'P', soft: true, kind: b.kind, x: 100, y: 100, w: b.w, h: b.h, parts: b.parts };
+        }],
+        ['vine', () => {
+            const b = buildHangingVine(new SeededRNG(5), { maxHang: 120 });
+            return { site: 'ceiling', style: 'P', soft: true, kind: b.kind, x: 100, y: 0, w: b.w, h: b.h, parts: b.parts };
+        }],
+    ];
+    for (const [label, makeSpec] of grassBuilders) {
+        for (const [townKind, isPlayerOwned] of [['bullet', true], ['bullet', false], ['missile', true], ['grenade', true]]) {
+            const spec = makeSpec();
+            const town = new Town([spec], { createCanvas: fakeCanvas, isSolidTile: () => true });
+            const b = town.buildings[0];
+            // セルが実際に存在する行を選ぶ
+            const hitIdx = b.cells.findIndex((v) => v > 0);
+            assert.ok(hitIdx >= 0, `${label}: セルが無い`);
+            const row = Math.floor(hitIdx / b.cw);
+            const y = b.y + row * 4 + 2;
+            const before = b.remaining;
+            const p = bullet(b.x - 10, y, b.x + b.width + 10, y, townKind);
+            p.isPlayerOwned = isPlayerOwned;
+            const initVx = p.vx;
+            town.sweepProjectile(p);
+            assert.equal(p.stopped, null, `${label}/${townKind}: 草で止まった`);
+            assert.equal(p.alive, true, `${label}/${townKind}: 草で消えた`);
+            assert.equal(p.vx, initVx, `${label}/${townKind}: 草で跳ね返った`);
+            assert.ok(p.x > b.x + b.width, `${label}/${townKind}: 草を通過していない`);
+            assert.ok(b.remaining < before, `${label}/${townKind}: 通過した草が削れていない`);
+        }
+    }
+});
+
+test('グレネードの軌道プレビュー（preview: true）は草を通過しても削らない', () => {
+    const town = makeTown([plantSpec(buildLowFern(new SeededRNG(2), { maxH: 400 }))]);
+    const b = town.buildings[0];
+    const { y } = midOf(b);
+    const before = b.remaining;
+    const p = bullet(b.x - 10, y, b.x + b.width + 10, y, 'grenade');
+    p.preview = true;
+    town.sweepProjectile(p);
+    assert.equal(p.stopped, null);
+    assert.equal(p.alive, true);
+    assert.equal(b.remaining, before, 'プレビューで草が削れてしまった');
 });

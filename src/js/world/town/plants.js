@@ -5,8 +5,9 @@
 // 絵は**多角形**で描く（葉・羽片・幹・こぶ）。最初は 4px 角の四角で組んだが、ユーザーに
 // 「ドットがもう少し細かい方がいい、polygon で描いたほうが植物味が出る」と言われて替えた。
 // 町は fillRect だけだが、植物は柔らかい形が要るので多角形にする。縁は本物の canvas がなめらかに塗る。
-// 当たり・支え・壊れ方は 4px のかけらの表のまま（chunks.js の rasterizeParts が、多角形が掛かるかけらを全部
-// MAT_PLANT の厚い壁にする）。ユーザーの指摘で弾は止まる: すり抜けるのに欠けるのでは壊れることに筋が通らない。
+// 当たり・支え・壊れ方は 4px のかけらの表のまま（chunks.js の rasterizeParts）。
+// 高いシダ（tallFern＝ヤシの木状の木）は厚い壁（SOLID）で弾・ミサイルを止めグレネードを跳ね返す。
+// 苔・低いシダ・壁の草・天井の蔓は草（非 SOLID）として弾・ミサイル・グレネードが通過し、通り道が削れる。
 //
 // 座標は建物の canvas の px。向きごとの原点（root）:
 //   床:   下端 y = 0。下の 4px（根元の段）は地形に埋まる（TOWN_FOUNDATION_SINK）ので、地面は y = -4。上へ y を負に
@@ -51,14 +52,14 @@ export function newArt() {
     };
 }
 
-/** 絵の外接矩形を 4px の倍数に広げ、左上を (0, 0) に寄せて部品にする。footX は原点の x（px） */
-export function finish(art, kind) {
+/** 絵の外接矩形を 4px の倍数に広げ、左上を (0, 0) に寄せて部品にする。footX は原点の x（px）。solid 既定 true（5面の雪の木・tallFern 用） */
+export function finish(art, kind, solid = true) {
     const b = art.bounds();
     const x0 = Math.floor(b.x0 / CHUNK) * CHUNK, y0 = Math.floor(b.y0 / CHUNK) * CHUNK;
     const x1 = Math.ceil(b.x1 / CHUNK) * CHUNK, y1 = Math.ceil(b.y1 / CHUNK) * CHUNK;
     const parts = [];
     for (const [color, rings] of art.groups) {
-        ringPart(parts, rings.map((r) => r.map(([x, y]) => [x - x0, y - y0])), color, MAT_PLANT, true);
+        ringPart(parts, rings.map((r) => r.map(([x, y]) => [x - x0, y - y0])), color, MAT_PLANT, solid);
     }
     return { kind, parts, w: x1 - x0, h: y1 - y0, footX: -x0 };
 }
@@ -137,7 +138,7 @@ export function buildMoss(rng, { maxW }) {
     }
     floorRoot(art, 0, Math.min(w, 6));
     art.add(COL.moss[1], [[0, 0], [w, 0], [w, GROUND + 0.5], [0, GROUND + 0.5]]);
-    return finish(art, 'moss');
+    return finish(art, 'moss', false);
 }
 
 /**
@@ -155,7 +156,7 @@ export function buildLowFern(rng, { maxH = Infinity }) {
         frond(art, 2, GROUND + 1, angle, len, rand(rng, 0.1, 0.18), { width: 2.2, leaf: 4.8 });
     }
     floorRoot(art);
-    const b = finish(art, 'lowFern');
+    const b = finish(art, 'lowFern', false);
     return b.h <= maxH ? b : null;
 }
 
@@ -230,7 +231,7 @@ export function buildWallPlant(rng, { maxReach, maxH }) {
             const x = rand(rng, 5, 5 + reach * 0.6), y = rand(rng, 3, H - 3), r = rand(rng, 0.8, 1.4);
             art.add(i % 2 === 0 ? COL.moss[0] : COL.moss[2], [[x - r, y], [x, y - r], [x + r, y], [x, y + r]]);
         }
-        return finish(art, 'wallMoss');
+        return finish(art, 'wallMoss', false);
     }
     // 壁から生えるシダ: 壁の中の根元から外へ、先を垂らす
     const k = 2 + Math.floor(rng.next() * 2);
@@ -240,7 +241,7 @@ export function buildWallPlant(rng, { maxReach, maxH }) {
         const len = Math.min(rand(rng, 12, 20), maxReach - 4);
         frond(art, 2, 2 + i * 8, rand(rng, -0.8, 0.1), len, rand(rng, 0.1, 0.18), { width: 2, leaf: 4 });
     }
-    return finish(art, 'wallFern');
+    return finish(art, 'wallFern', false);
 }
 
 /**
@@ -283,5 +284,5 @@ export function buildHangingVine(rng, { maxHang }) {
             side = -side;
         }
     }
-    return finish(art, 'vine');
+    return finish(art, 'vine', false);
 }
