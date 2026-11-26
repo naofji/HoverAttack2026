@@ -272,11 +272,14 @@ export class LightingPass {
             const px = p.x + p.width / 2;
             const py = p.y + p.height / 2;
             // バイザー＆機体の淡い戦術シアン発光
-            stampLight(ctx, px, py - 3, 30, '90, 220, 255', 0.22);
+            stampLight(ctx, px, py - 3, 24, '90, 220, 255', 0.16);
             if (p.hovering) {
-                const flick = 0.85 + 0.15 * Math.sin(t * 48);
-                stampLight(ctx, px, p.y + p.height + 6, 56 * flick, '60, 215, 255', 0.44);
-                stampLight(ctx, px, p.y + p.height + 4, 24, '220, 250, 255', 0.45);
+                // 敵アタッカーと同じく、足下ではなく実際の背部バーナーノズル直下を控えめに照らす
+                const noz = typeof p._hoverNozzle === 'function'
+                    ? p._hoverNozzle()
+                    : { x: px, y: p.y + 14 };
+                const flick = 0.88 + 0.12 * Math.sin(t * 48);
+                stampLight(ctx, noz.x, noz.y + 5, 28 * flick, '60, 215, 255', 0.28);
             }
             if (p.overdriveActive) {
                 const pulse = 0.78 + 0.22 * Math.sin(t * 24);
@@ -295,23 +298,25 @@ export class LightingPass {
             stampLight(ctx, cx, cy, 78, '70, 150, 255', 0.14);
         }
 
-        // 3) 自機弾・ミサイル・グレネード
+        // 3) 自機・敵アタッカーの弾・ミサイル・グレネード（townKind で弾種を正確に判別し、敵と同程度の控えめな光彩に統一）
         for (const proj of game.projectiles || []) {
             if (!proj.alive) continue;
             if (!isInView({ x: proj.x - 16, y: proj.y - 16, width: 32, height: 32 }, cam, cv, 40)) continue;
-            if (proj.isPlayerOwned === false) {
-                stampLight(ctx, proj.x, proj.y, 28, '255, 110, 60', 0.35);
-            } else if (proj.fuseTimer !== undefined) {
-                // グレネード
-                const blink = 0.4 + 0.6 * Math.abs(Math.sin(t * 20));
-                stampLight(ctx, proj.x, proj.y, 26, '255, 175, 45', 0.32 * blink);
-            } else if (proj.isPlayerOwned) {
-                // ミサイル
-                stampLight(ctx, proj.x, proj.y, 34, '255, 165, 55', 0.42);
-                stampLight(ctx, proj.x, proj.y, 16, '140, 235, 255', 0.35);
+            if (proj.townKind === 'bullet') {
+                // マシンガン弾: 自機＝オレンジ系、敵＝黄色系（強さは敵通常弾と同一）
+                const rgb = proj.isPlayerOwned ? '255, 130, 35' : '255, 225, 55';
+                stampLight(ctx, proj.x, proj.y, 16, rgb, 0.24);
+            } else if (proj.townKind === 'grenade') {
+                // グレネード: 自機＝緑系、敵＝赤系（強さは自機・敵とも控えめに統一）
+                const blink = 0.55 + 0.45 * Math.abs(Math.sin(t * 18));
+                const rgb = proj.isPlayerOwned ? '65, 235, 105' : '255, 75, 65';
+                stampLight(ctx, proj.x, proj.y, 20, rgb, 0.24 * blink);
+            } else if (proj.isPlayerOwned === false) {
+                // 敵ミサイル
+                stampLight(ctx, proj.x, proj.y, 28, '255, 110, 60', 0.34);
             } else {
-                // MG 弾
-                stampLight(ctx, proj.x, proj.y, 18, '255, 230, 110', 0.28);
+                // 自機ミサイル（敵ミサイルと同程度に引き締める）
+                stampLight(ctx, proj.x, proj.y, 28, '255, 155, 55', 0.34);
             }
         }
 
@@ -331,7 +336,8 @@ export class LightingPass {
                 stampLight(ctx, b.x, b.y, 32, '190, 115, 255', 0.40);
             } else if (!b.isSpiderWeb) {
                 if (isInView({ x: b.x - 12, y: b.y - 12, width: 24, height: 24 }, cam, cv, 30)) {
-                    stampLight(ctx, b.x, b.y, 18, '255, 200, 70', 0.28);
+                    // 敵通常弾: 黄色系（自機MG弾と同じ控えめな強さ）
+                    stampLight(ctx, b.x, b.y, 16, '255, 225, 55', 0.24);
                 }
             }
         }
@@ -349,7 +355,10 @@ export class LightingPass {
             } else if (e.type === 'beam') {
                 stampLight(ctx, ex, ey, 36, '175, 85, 255', 0.25);
             } else if (e.hovering) {
-                stampLight(ctx, ex, e.y + e.height + 4, 34, '255, 115, 65', 0.28);
+                const noz = typeof e._hoverNozzle === 'function'
+                    ? e._hoverNozzle()
+                    : { x: ex, y: e.y + 14 };
+                stampLight(ctx, noz.x, noz.y + 5, 28, '255, 115, 65', 0.26);
             }
         }
 

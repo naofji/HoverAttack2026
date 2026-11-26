@@ -19,6 +19,6 @@ export class PlayerBullet extends Bullet {
         this.isPlayerOwned = true;
     }
 
-    // 敵弾より明るい黄色。撃ち合いの最中にどちらの弾か見分けられるように
-    get bodyColor() { return '#FFDD33'; }
+    // 自機弾はオレンジ系・敵弾は黄色系で撃ち合い中でも一目で区別できるようにする
+    get bodyColor() { return '#FF7A18'; }
 }

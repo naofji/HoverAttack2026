@@ -341,3 +341,57 @@ test('HoverAttack2026: 町・植物・雪の木・つらら・工場・要塞基
     assert.ok(flCtx.calls.some((c) => c.name === 'createRadialGradient'), '炎の熱グローが無い');
     assert.ok(flCtx.calls.filter((c) => c.name === 'fill').length >= 2, '炎の舌＋白熱コアが無い');
 });
+
+test('HoverAttack2026: 自機バーナー光彩は背部ノズル位置にあり、自機弾(橙)・敵弾(黄)・自機グレネード(緑)・敵グレネード(赤)が区別される', async () => {
+    const { PlayerBullet } = await import('../src/js/entities/PlayerBullet.js');
+    const { EnemyBullet } = await import('../src/js/entities/EnemyBullet.js');
+    const { Grenade } = await import('../src/js/entities/Grenade.js');
+
+    // 1) 自機弾はオレンジ系、敵弾は黄色系
+    const pb = new PlayerBullet({}, 50, 50, 0);
+    const eb = new EnemyBullet({}, 50, 50, 0, { sound: null });
+    assert.equal(pb.bodyColor, '#FF7A18');
+    assert.equal(eb.bodyColor, '#FFCC00');
+
+    // 2) 自機グレネードは緑系、敵グレネードは赤系
+    const pg = new Grenade({}, 50, 50, 0);
+    const eg = new Grenade({}, 50, 50, 0);
+    eg.isPlayerOwned = false;
+    const pgCtx = makeFakeCtx();
+    const egCtx = makeFakeCtx();
+    pg.draw(pgCtx);
+    eg.draw(egCtx);
+    const pgColors = pgCtx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
+    const egColors = egCtx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
+    assert.ok(pgColors.includes('#38B852'), '自機グレネードが緑系になっていない');
+    assert.ok(egColors.includes('#B83228'), '敵グレネードが赤系になっていない');
+
+    // 3) LightingPass: プレイヤーのバーナー光彩は足元(p.y + p.height + 6)ではなく _hoverNozzle() 基準
+    const lp = new LightingPass();
+    const ctx = makeFakeCtx();
+    lp.drawBloom(ctx, {
+        camera: { x: 0, y: 0 },
+        canvas: { width: 800, height: 600 },
+        player: {
+            alive: true, x: 100, y: 100, width: 16, height: 24, hovering: true, overdriveActive: false,
+            _hoverNozzle: () => ({ x: 104, y: 114 }),
+        },
+        projectiles: [
+            { alive: true, x: 150, y: 110, townKind: 'bullet', isPlayerOwned: true },
+            { alive: true, x: 170, y: 110, townKind: 'grenade', isPlayerOwned: true },
+            { alive: true, x: 190, y: 110, townKind: 'grenade', isPlayerOwned: false },
+        ],
+        enemyBullets: [
+            { alive: true, x: 210, y: 110, isPlayerOwned: false },
+        ],
+    }, 1000);
+    // stampLight のフォールバック arc 呼び出しで、ノズル直下(x=104, y=119)が描かれ、足元(y=130)は描かれないこと
+    const arcs = ctx.calls.filter((c) => c.name === 'arc').map((c) => ({ x: c.args[0], y: c.args[1], r: c.args[2] }));
+    assert.ok(arcs.some((a) => a.x === 104 && a.y === 119), 'バーナー光彩がノズル直下に配置されていない');
+    assert.ok(!arcs.some((a) => a.y >= 128), '足元位置にライトが残っている');
+    // 自機MG弾と敵通常弾のブルーム半径が同じ控えめサイズであること
+    const pBulletArc = arcs.find((a) => a.x === 150);
+    const eBulletArc = arcs.find((a) => a.x === 210);
+    assert.ok(pBulletArc && eBulletArc, '自機弾・敵弾のブルームが見つからない');
+    assert.equal(pBulletArc.r, eBulletArc.r, '自機弾と敵弾のブルームサイズが異なる');
+});

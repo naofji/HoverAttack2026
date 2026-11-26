@@ -96,8 +96,8 @@ export class Bullet {
 
     /**
      * 2026年版 ミリタリー曳光弾（トレーサー弾）。
-     * 進行方向の逆へ伸びる発光トレーサー尾＋外周グロー＋高温白芯で、
-     * 高速な撃ち合いの中でも自機弾・敵弾の軌道がくっきり読めるようにする。
+     * 自機弾（オレンジ系）と敵弾（黄色系）を同じ控えめなボリュームに揃え、
+     * 派手すぎず撃ち合いの中でも自敵の軌道がはっきり区別できるようにする。
      */
     draw(ctx) {
         if (!this.alive) return;
@@ -109,41 +109,48 @@ export class Bullet {
         if (speed > 0.2) {
             const ux = this.vx / speed;
             const uy = this.vy / speed;
-            const tailLen = Math.min(18, Math.max(7, speed * 1.8));
+            // 自機弾・敵弾とも同程度の控えめな曳光尾
+            const tailLen = Math.min(12, Math.max(5, speed * 1.15));
             const tx = this.x - ux * tailLen;
             const ty = this.y - uy * tailLen;
 
-            // 加算合成の曳光尾（自機弾は明るい白金シアン寄り、敵弾はアンバーオレンジ寄り）
             const prevComp = ctx.globalCompositeOperation;
             ctx.globalCompositeOperation = 'lighter';
             if (typeof ctx.createLinearGradient === 'function') {
                 const tGrad = ctx.createLinearGradient(tx, ty, this.x, this.y);
                 if (this.isPlayerOwned) {
-                    tGrad.addColorStop(0, 'rgba(255, 220, 80, 0)');
-                    tGrad.addColorStop(0.55, 'rgba(255, 232, 110, 0.55)');
-                    tGrad.addColorStop(1, 'rgba(255, 255, 235, 0.95)');
+                    // 自機弾: オレンジ系トレーサー
+                    tGrad.addColorStop(0, 'rgba(255, 95, 15, 0)');
+                    tGrad.addColorStop(0.55, 'rgba(255, 130, 30, 0.48)');
+                    tGrad.addColorStop(1, 'rgba(255, 220, 165, 0.86)');
                 } else {
-                    tGrad.addColorStop(0, 'rgba(255, 110, 20, 0)');
-                    tGrad.addColorStop(0.55, 'rgba(255, 175, 45, 0.52)');
-                    tGrad.addColorStop(1, 'rgba(255, 240, 175, 0.92)');
+                    // 敵弾: 黄色系トレーサー
+                    tGrad.addColorStop(0, 'rgba(255, 215, 30, 0)');
+                    tGrad.addColorStop(0.55, 'rgba(255, 225, 45, 0.48)');
+                    tGrad.addColorStop(1, 'rgba(255, 255, 205, 0.86)');
                 }
                 ctx.strokeStyle = tGrad;
             } else {
                 ctx.strokeStyle = this.bodyColor;
             }
             ctx.lineCap = 'round';
-            ctx.lineWidth = Math.max(1.8, r * 1.15);
+            ctx.lineWidth = Math.max(1.5, r * 0.95);
             ctx.beginPath();
             ctx.moveTo(tx, ty);
             ctx.lineTo(this.x, this.y);
             ctx.stroke();
 
-            // 外側の柔らかな発光ハロー
+            // 外側の控えめな発光ハロー（自機・敵で同じ大きさ・同じ濃さ）
             if (typeof ctx.createRadialGradient === 'function') {
-                const haloR = r * 2.4;
-                const hGrad = ctx.createRadialGradient(this.x, this.y, 0.4, this.x, this.y, haloR);
-                hGrad.addColorStop(0, this.isPlayerOwned ? 'rgba(255, 245, 160, 0.55)' : 'rgba(255, 170, 50, 0.52)');
-                hGrad.addColorStop(1, 'rgba(255, 160, 40, 0)');
+                const haloR = r * 1.85;
+                const hGrad = ctx.createRadialGradient(this.x, this.y, 0.3, this.x, this.y, haloR);
+                if (this.isPlayerOwned) {
+                    hGrad.addColorStop(0, 'rgba(255, 135, 35, 0.36)');
+                    hGrad.addColorStop(1, 'rgba(255, 110, 20, 0)');
+                } else {
+                    hGrad.addColorStop(0, 'rgba(255, 230, 60, 0.36)');
+                    hGrad.addColorStop(1, 'rgba(255, 210, 30, 0)');
+                }
                 ctx.fillStyle = hGrad;
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, haloR, 0, Math.PI * 2);
@@ -160,7 +167,7 @@ export class Bullet {
 
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(this.x, this.y, Math.max(1, r * 0.48), 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, Math.max(1, r * 0.45), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
     }

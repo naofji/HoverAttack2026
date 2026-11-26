@@ -131,8 +131,10 @@ export class Grenade {
         ctx.translate(this.x, this.y);
         ctx.rotate(this.rotation);
 
-        // 2026年版 タクティカル・フラググレネード（立体本体＋警戒帯＋点滅信管LED）
-        const bodyColor = this.isPlayerOwned ? '#556B45' : '#8A3028';
+        // 2026年版 タクティカル・フラググレネード（自機＝緑系／敵＝赤系で一目で判別可能、同程度の控えめな表現）
+        const bodyColor = this.isPlayerOwned ? '#38B852' : '#B83228';
+        const bandColor = this.isPlayerOwned ? '#A8FF88' : '#FF7755';
+        const ledColor = this.isPlayerOwned ? '#55FF77' : '#FF3344';
         ctx.fillStyle = bodyColor;
         ctx.beginPath();
         ctx.arc(0, 0.4, 3.6, 0, Math.PI * 2);
@@ -141,15 +143,15 @@ export class Grenade {
         ctx.beginPath();
         ctx.arc(-1.1, -0.8, 1.4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#FFCC33';
+        ctx.fillStyle = bandColor;
         ctx.fillRect(-3.0, 0.1, 6.0, 1.0);
-        // 信管キャップ＆安全レバー＆点滅LED
+        // 信管キャップ＆安全レバー＆点滅LED（lifetime 基準で一定間隔点滅）
         ctx.fillStyle = '#2B3238';
         ctx.fillRect(-1.5, -4.4, 3.0, 1.8);
         ctx.fillStyle = '#D0DCE6';
         ctx.fillRect(1.5, -4.0, 1.2, 2.4);
-        if (Math.floor(this.fuseTimer / 4) % 2 === 0) {
-            ctx.fillStyle = '#FF3344';
+        if (Math.floor(this.lifetime / 4) % 2 === 0) {
+            ctx.fillStyle = ledColor;
             ctx.fillRect(-0.7, -4.2, 1.4, 1.4);
         }
 
