@@ -160,10 +160,10 @@ export const PlayerDraw = {
         const alpha = Math.min(1, (1 - t) / 0.4);                    // 最後の 40% で薄れる
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = 'bold 12px "Space Mono", monospace';
+        ctx.font = '800 13px "Orbitron", "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
-        ctx.shadowColor = '#00CCFF';
-        ctx.shadowBlur = 6;
+        ctx.shadowColor = '#2EE6FF';
+        ctx.shadowBlur = 10;
         ctx.fillStyle = '#FFFFFF';
         ctx.fillText('1UP', Math.round(this.x + this.width / 2), Math.round(this.y - 4 - t * 18));
         ctx.restore();
@@ -223,22 +223,53 @@ export const PlayerDraw = {
             ctx.translate(x, y);
         }
 
-        // Body
-        ctx.fillStyle = '#E8E8E8';
-        ctx.fillRect(5, 4 + crouchOffset, 10, isCrouched ? 8 : 12);
+        const bodyH = isCrouched ? 8 : 12;
+        const bodyY = 4 + crouchOffset;
+        const bpH = isCrouched ? 6 : 8;
 
-        // Head
+        // 1) ベース装甲（破片パーツ playerBodyParts と座標・色を一致させる）
+        ctx.fillStyle = '#E8E8E8';
+        ctx.fillRect(5, bodyY, 10, bodyH);
         ctx.fillStyle = '#CCCCCC';
         ctx.fillRect(6, crouchOffset, 8, 5);
-        // Visor
         ctx.fillStyle = '#00AAFF';
         ctx.fillRect(10, 1 + crouchOffset, 3, 3);
-
-        // Backpack (hover unit)
         ctx.fillStyle = '#AAAAAA';
-        ctx.fillRect(2, 5 + crouchOffset, 4, isCrouched ? 6 : 8);
+        ctx.fillRect(2, 5 + crouchOffset, 4, bpH);
         ctx.fillStyle = '#FF6600';
         ctx.fillRect(2, (isCrouched ? 10 : 12) + crouchOffset, 4, 2);
+
+        // 2) 2020年代 HD-2D シェーディング重ね塗り（メタリック勾配・リムライト・発光バイザー）
+        if (typeof ctx.createLinearGradient === 'function') {
+            const bodyShade = ctx.createLinearGradient(5, bodyY, 15, bodyY + bodyH);
+            bodyShade.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
+            bodyShade.addColorStop(0.55, 'rgba(180, 215, 245, 0.05)');
+            bodyShade.addColorStop(1, 'rgba(18, 36, 62, 0.42)');
+            ctx.fillStyle = bodyShade;
+            ctx.fillRect(5, bodyY, 10, bodyH);
+
+            const bpShade = ctx.createLinearGradient(2, 5 + crouchOffset, 6, 5 + crouchOffset + bpH);
+            bpShade.addColorStop(0, 'rgba(220, 240, 255, 0.25)');
+            bpShade.addColorStop(1, 'rgba(10, 22, 42, 0.48)');
+            ctx.fillStyle = bpShade;
+            ctx.fillRect(2, 5 + crouchOffset, 4, bpH);
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(5, bodyY, 10, 1);
+        ctx.fillRect(6, crouchOffset, 7, 1);
+        ctx.fillStyle = 'rgba(22, 42, 68, 0.72)';
+        ctx.fillRect(6, bodyY + 4, 8, 1);
+        ctx.fillStyle = 'rgba(46, 230, 255, 0.80)';
+        ctx.fillRect(11, bodyY + 2, 3, 1.5);
+        // バイザー発光＆鏡面ハイライト
+        ctx.save();
+        ctx.shadowColor = '#2EE6FF';
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = '#36EEFF';
+        ctx.fillRect(10.5, 1.2 + crouchOffset, 2.5, 1.2);
+        ctx.restore();
+        ctx.fillStyle = '#FFE08A';
+        ctx.fillRect(3, (isCrouched ? 10.5 : 12.5) + crouchOffset, 2, 1);
 
         // Legs
         this._drawLegs(ctx, isCrouched);

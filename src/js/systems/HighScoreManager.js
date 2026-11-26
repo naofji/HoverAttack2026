@@ -7,7 +7,7 @@
 // 殿堂を読む所が無かったので 2026-11-04 に消した（読み出しの getWallOfFame も）。
 // 既に保存されているキーは読まずに放っておく（害は無い）
 
-const WEEKLY_KEY = 'hoverattack_weekly_ranking';
+const WEEKLY_KEY = 'hoverattack2026_weekly_ranking';
 const MAX_WEEKLY = 20;
 const MIN_SCORE = 10000; // Scores must exceed this to be recordable.
 

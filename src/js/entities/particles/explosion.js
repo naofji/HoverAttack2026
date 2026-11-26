@@ -78,14 +78,24 @@ export class Particle {
 
         const alpha = this.lifetime / this.maxLifetime;
         const s = this.size * (0.5 + 0.5 * alpha);
-
-        ctx.globalAlpha = alpha;
-        // fadeTo があれば経過に応じて色を移す。「拡がるにつれて紫になる」を
-        // 位置ではなく時間で作っているのは、粒の速度がばらばらでも同じ見え方に
-        // なるため（距離で決めると速い粒だけ先に紫になり、群れとして揃わない）
-        ctx.fillStyle = this.fadeTo
+        const col = this.fadeTo
             ? lerpColor(this.color, this.fadeTo, 1 - alpha)
             : this.color;
+
+        ctx.globalAlpha = alpha;
+        // 2020年代スパーク表現: 高速な火花は速度方向へ光の筋を引き、先端コアは fillRect で描く
+        // （tests/reflect-beam-collision.test.js の色検証・trail-particle-draw.test.js の軽量契約を両立）
+        const speedSq = this.vx * this.vx + this.vy * this.vy;
+        if (speedSq > 2.2) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = Math.max(1, s * 0.58);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x - this.vx * 1.9, this.y - this.vy * 1.9);
+            ctx.stroke();
+        }
+        ctx.fillStyle = col;
         ctx.fillRect(this.x - s / 2, this.y - s / 2, s, s);
         ctx.globalAlpha = 1.0;
     }
@@ -121,18 +131,29 @@ export class FlashParticle {
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * 0.8;
-        
-        // Outer glow
-        const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, size);
+        ctx.globalAlpha = alpha * 0.88;
+
+        // 1) 高温コア＋炎ハロー
+        const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, size * 1.15);
         grad.addColorStop(0, '#FFFFFF');
-        grad.addColorStop(0.4, '#FFFF88');
-        grad.addColorStop(1, 'rgba(255, 100, 0, 0)');
-        
+        grad.addColorStop(0.28, '#FFF0A0');
+        grad.addColorStop(0.62, 'rgba(255, 130, 30, 0.55)');
+        grad.addColorStop(1, 'rgba(255, 60, 0, 0)');
+
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(this.x, this.y, size, 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, size * 1.15, 0, Math.PI * 2);
         ctx.fill();
+
+        // 2) 広がるシネマティック衝撃波リング
+        const ringR = this.maxSize * (0.35 + progress * 1.35);
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.strokeStyle = '#FFD27A';
+        ctx.lineWidth = Math.max(0.8, (1 - progress) * 2.6);
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.restore();
     }
 }

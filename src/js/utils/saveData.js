@@ -12,7 +12,7 @@
 import { SAVE_COST, STAGE_COUNT } from './Constants.js';
 import { MODE_ORDER } from './modes.js';
 
-export const PROGRESS_STORAGE_KEY = 'hoverattack_progress';
+export const PROGRESS_STORAGE_KEY = 'hoverattack2026_progress';
 
 const MAX_STAGE = STAGE_COUNT;
 

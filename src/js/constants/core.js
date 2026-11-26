@@ -119,7 +119,7 @@ export const FAR_BG_PARALLAX = 0.25;
 // 数ポイント落ちるだけ。逆に切り詰めると縁で部品がちらつく。
 export const VIEW_CULL_MARGIN = 128;
 
-export const COLOR_CROSSHAIR = 'rgba(255, 255, 0, 0.8)';
+export const COLOR_CROSSHAIR = 'rgba(60, 232, 255, 0.9)';
 export const COLOR_HOVER_EXHAUST = '#00FFFF';
 
 // Auto-Aim Unit

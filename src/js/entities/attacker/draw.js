@@ -134,6 +134,14 @@ export const AttackerDraw = {
             ctx.fillRect(17, 7, 2, 2);
         }
 
+        // 2020年代 HD-2D 仕上げ: 残像パス以外で機体上部にリムハイライトと立体影を重ねる
+        if (!this._ghostPass) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+            ctx.fillRect(5, 4, 10, 1);
+            ctx.fillStyle = 'rgba(0, 8, 20, 0.28)';
+            ctx.fillRect(5, 13, 10, 3);
+        }
+
         // --- Hover Exhaust (Common) ---
         // 残像には炎を付けない。3重に重なると水色の炎が赤い機体を埋めてしまう
         if (this.hovering && !this._ghostPass) {

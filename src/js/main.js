@@ -37,9 +37,11 @@ import { toggleFullscreen } from './utils/fullscreen.js';
 import { Map } from './world/Map.js';
 import { Camera } from './world/Camera.js';
 import { StageEnvironment } from './world/StageEnvironment.js';
+import { LightingPass } from './world/LightingPass.js';
 import { Player } from './entities/Player.js';
 import { Carrier } from './entities/Carrier.js';
 import { HUD } from './ui/HUD.js';
+import { PostFX } from './ui/PostFX.js';
 import { Crosshair } from './ui/Crosshair.js';
 import { ScreenRenderer } from './ui/ScreenRenderer.js';
 import { CollisionManager } from './systems/CollisionManager.js';
@@ -90,6 +92,8 @@ export const Game = {
     camera: null,
     hud: null,
     crosshair: null,
+    lighting: null,
+    postFx: null,
     // Shift のタップ／長押しを見分けるための計測。utils/holdKey.js が進める
     shiftHold: initialHoldState(),
 
@@ -188,7 +192,7 @@ export const Game = {
         this.settings = loadSettings();
         audioManager.applySettings(this.settings);
 
-        console.log('Hover Attack v1.0 Initializing...');
+        console.log('HoverAttack2026 Initializing...');
 
         this.input = new Input(this.canvas);
 
@@ -203,6 +207,8 @@ export const Game = {
         this.camera = new Camera(this);
         this.hud = new HUD(this);
         this.crosshair = new Crosshair(this);
+        this.lighting = new LightingPass();
+        this.postFx = new PostFX();
 
         this.collisionManager = new CollisionManager(this);
         this.spawnManager = new SpawnManager(this);
@@ -235,7 +241,7 @@ export const Game = {
         this.camera.follow(this.player);
         this.camera.snapToTarget();
 
-        console.log('Hover Attack v1.0 Ready!');
+        console.log('HoverAttack2026 Ready!');
         window.Game = this;
 
         audioManager.playTitleBGM();
@@ -354,7 +360,7 @@ export const Game = {
     /** Highest stage number the player has reached locally (persisted, not weekly). */
     maxStageReached() {
         try {
-            return Math.min(STAGE_COUNT, Number(localStorage.getItem('hoverattack_max_stage_reached') || 0));
+            return Math.min(STAGE_COUNT, Number(localStorage.getItem('hoverattack2026_max_stage_reached') || 0));
         } catch (e) {
             return 0;
         }
@@ -364,8 +370,8 @@ export const Game = {
     _recordStageReached() {
         const stage = Math.min(STAGE_COUNT, this.missionsCompleted + 1);
         try {
-            const prev = Number(localStorage.getItem('hoverattack_max_stage_reached') || 0);
-            if (stage > prev) localStorage.setItem('hoverattack_max_stage_reached', String(stage));
+            const prev = Number(localStorage.getItem('hoverattack2026_max_stage_reached') || 0);
+            if (stage > prev) localStorage.setItem('hoverattack2026_max_stage_reached', String(stage));
         } catch (e) {
             /* ignore storage failures */
         }
@@ -763,6 +769,8 @@ export const Game = {
         this._drawWorld(ctx);
         // 環境の画面描画（霧の層・降雪）。ワールドの上、HUD の下
         this.env.drawOverlay(ctx);
+        // HoverAttack2026: シネマティックビネット・環境トーン・被弾／OD エッジ発光
+        if (this.postFx) this.postFx.draw(ctx, this);
         this.hud.draw(ctx);
         this.crosshair.draw(ctx);
         this._drawOverlays(ctx);
@@ -792,6 +800,12 @@ export const Game = {
         } else {
             ctx.fillStyle = COLOR_CAVE_BG;
             ctx.fillRect(camX, camY, this.canvas.width, this.canvas.height);
+        }
+
+        // HoverAttack2026: 遠景と地形のあいだにボリューメトリック光筋と視差ダストを重ねる
+        if (this.lighting) {
+            const backdropKind = (this.map.backdrop && this.map.backdrop.backdrop) || 'cave';
+            this.lighting.drawAtmosphere(ctx, camX, camY, this.canvas.width, this.canvas.height, backdropKind);
         }
 
         // 環境の「岩の奥」の描画（雪）。遠景の上、地形の下＝空洞の向こうで降っている
@@ -880,6 +894,9 @@ export const Game = {
         // パーティクルの後に描くのは、水中の爆発や破片にも水の色をかぶせたいから
         // （設計書は「パーティクルの前」と書いたが、こちらのほうが読める）
         this.env.drawOverWorld(ctx, camX, camY);
+
+        // HoverAttack2026: 発光体のリアルタイム加算ブルーム（地形・機体・水の上、HPバーの下）
+        if (this.lighting) this.lighting.drawBloom(ctx, this);
 
         // ダメージバー（最前面。上の hpBars の説明）。水の色もかぶらない
         for (const e of hpBars) this._drawHpBarIfDamaged(ctx, e);

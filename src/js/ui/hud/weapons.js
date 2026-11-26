@@ -50,26 +50,38 @@ export const HudWeapons = {
             // **幅は常に「選択中の大きさ」で測る。** 非選択は 15px で描くが、
             // 実測で詰めてしまうと選択が移るたびに札の幅が変わり、隣の札が
             // 横に動く（テストで捕まえた）。
-            ctx.font = 'bold 19px "Space Mono", monospace';
+            ctx.font = 'bold 19px "JetBrains Mono", monospace';
             const valueW = ctx.measureText(slot.value).width;
             const inner = labelW + 9 + valueW;
+            const slotW = SLOT_BORDER + SLOT_PAD * 2 + inner;
 
             if (slot.state === 'sel') {
-                ctx.fillStyle = 'rgba(255, 204, 0, 0.13)';
-                ctx.fillRect(x, y - 13, SLOT_BORDER + SLOT_PAD * 2 + inner, 26);
-                ctx.fillStyle = '#FFCC00';
+                if (typeof ctx.createLinearGradient === 'function') {
+                    const selGrad = ctx.createLinearGradient(x, y - 13, x + slotW, y + 13);
+                    selGrad.addColorStop(0, 'rgba(46, 230, 255, 0.22)');
+                    selGrad.addColorStop(0.65, 'rgba(46, 175, 255, 0.09)');
+                    selGrad.addColorStop(1, 'rgba(255, 185, 48, 0.06)');
+                    ctx.fillStyle = selGrad;
+                } else {
+                    ctx.fillStyle = 'rgba(46, 230, 255, 0.15)';
+                }
+                ctx.fillRect(x, y - 13, slotW, 26);
+                ctx.fillStyle = '#2EE6FF';
                 ctx.fillRect(x, y - 13, SLOT_BORDER, 26);
+                ctx.strokeStyle = 'rgba(46, 230, 255, 0.35)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x + 0.5, y - 12.5, slotW - 1, 25);
             }
 
             const textX = x + SLOT_INSET;
             ctx.font = HUD_LABEL_FONT;
-            ctx.fillStyle = dim ? '#3a5442' : '#FFCC00';
+            ctx.fillStyle = dim ? '#435C78' : (slot.state === 'sel' ? '#2EE6FF' : '#FFCC00');
             ctx.fillText(slot.label, textX, y);
-            ctx.font = dim ? 'bold 15px "Space Mono", monospace' : 'bold 19px "Space Mono", monospace';
-            ctx.fillStyle = dim ? '#5d7a65' : '#FFFFFF';
+            ctx.font = dim ? 'bold 15px "JetBrains Mono", monospace' : 'bold 19px "JetBrains Mono", monospace';
+            ctx.fillStyle = dim ? '#69839E' : '#F4FAFF';
             ctx.fillText(slot.value, textX + labelW + 9, y);
 
-            x += SLOT_BORDER + SLOT_PAD * 2 + inner + SLOT_GAP;
+            x += slotW + SLOT_GAP;
         }
         ctx.font = HUD_FONT;
     },

@@ -77,34 +77,52 @@ export class Crosshair {
 
         // 色の優先順位: スナップ中/オートエイム有効 > ロックオン > 通常
         const isSnapping = !!autoAimTarget;
-        const color = (isSnapping || autoAimActive) ? '#FF3300' : (input.crosshairLocked ? '#FFFF00' : COLOR_CROSSHAIR);
+        const color = (isSnapping || autoAimActive) ? '#FF3300' : (input.crosshairLocked ? '#FFD644' : COLOR_CROSSHAIR);
+        ctx.save();
         ctx.strokeStyle = color;
-        ctx.lineWidth = (isSnapping || input.crosshairLocked) ? 2.5 : 1.5;
+        ctx.lineWidth = (isSnapping || input.crosshairLocked) ? 2.2 : 1.5;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = (isSnapping || input.crosshairLocked) ? 10 : 6;
 
         ctx.beginPath();
         if (isSnapping || input.crosshairLocked) {
-            const r = 14; // corner radius
-            const l = 6; // length of the L segment
+            const r = 15; // corner radius
+            const l = 7;  // length of the L segment
 
             // Top-Left
             ctx.moveTo(mx - r, my - r + l);
             ctx.lineTo(mx - r, my - r);
             ctx.lineTo(mx - r + l, my - r);
-            
+
             // Top-Right
             ctx.moveTo(mx + r - l, my - r);
             ctx.lineTo(mx + r, my - r);
             ctx.lineTo(mx + r, my - r + l);
-            
+
             // Bottom-Right
             ctx.moveTo(mx + r, my + r - l);
             ctx.lineTo(mx + r, my + r);
             ctx.lineTo(mx + r - l, my + r);
-            
+
             // Bottom-Left
             ctx.moveTo(mx - r + l, my + r);
             ctx.lineTo(mx - r, my + r);
             ctx.lineTo(mx - r, my + r - l);
+            ctx.stroke();
+
+            // 回転する戦術ダイヤモンド・ティック（線分で描き、リードマーカーの arc 検出と分離）
+            const rot = (Date.now() * 0.003) % (Math.PI * 2);
+            ctx.lineWidth = 1.2;
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath();
+            for (let k = 0; k < 4; k++) {
+                const a = rot + k * (Math.PI / 2);
+                const r0 = 8, r1 = 12;
+                ctx.moveTo(mx + Math.cos(a) * r0, my + Math.sin(a) * r0);
+                ctx.lineTo(mx + Math.cos(a) * r1, my + Math.sin(a) * r1);
+            }
+            ctx.stroke();
+            ctx.globalAlpha = 1;
         } else {
             // Horizontal lines
             ctx.moveTo(mx - size, my);
@@ -116,12 +134,27 @@ export class Crosshair {
             ctx.lineTo(mx, my - gap);
             ctx.moveTo(mx, my + gap);
             ctx.lineTo(mx, my + size);
-        }
-        ctx.stroke();
+            ctx.stroke();
 
-        // Center dot
+            // 繊細な斜めコーナーティック（arc を使わずシャープなSFレティクルに）
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = 0.55;
+            ctx.beginPath();
+            for (const sx of [-1, 1]) {
+                for (const sy of [-1, 1]) {
+                    ctx.moveTo(mx + sx * 7, my + sy * 9);
+                    ctx.lineTo(mx + sx * 9, my + sy * 9);
+                    ctx.lineTo(mx + sx * 9, my + sy * 7);
+                }
+            }
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        }
+
+        // Center dot（2x2 fillRect。lead-marker.test.js の中心検出と一致）
         ctx.fillStyle = color;
         ctx.fillRect(mx - 1, my - 1, 2, 2);
+        ctx.restore();
 
         // リードマーカー（照準は敵に据えたまま、着弾予定地点だけを別に示す）
         this._drawLeadMarker(ctx, mx, my, color);
@@ -129,21 +162,21 @@ export class Crosshair {
         // AUTO ラベル（オートエイム有効中のみ）／解除中は AUTO OFF
         if (autoAimActive) {
             ctx.save();
-            ctx.font = 'bold 8px "Space Mono", monospace';
-            ctx.fillStyle = '#FF3300';
+            ctx.font = 'bold 9px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#FF3B5C';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
-            ctx.fillText('AUTO', mx + size + 2, my - size + 2);
+            ctx.fillText('AUTO', mx + size + 3, my - size + 2);
             ctx.restore();
         } else if (autoAimPaused) {
             // 右下に置くのは、真上・真横だと照準の線と重なって読みにくく、
             // 狙っている相手も隠すため。警告ではなく状態表示なので赤や点滅は使わない
             ctx.save();
-            ctx.font = 'bold 8px "Space Mono", monospace';
+            ctx.font = 'bold 9px "JetBrains Mono", monospace';
             ctx.fillStyle = UI.dim;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillText('AUTO OFF', mx + size + 2, my + size - 2);
+            ctx.fillText('AUTO OFF', mx + size + 3, my + size - 2);
             ctx.restore();
         }
 

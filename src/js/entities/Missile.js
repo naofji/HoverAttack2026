@@ -83,13 +83,35 @@ export class Missile {
         ctx.translate(this.x, this.y);
         ctx.rotate(Math.atan2(this.vy, this.vx));
 
-        // Body
-        ctx.fillStyle = this.isPlayerOwned ? '#FFFF00' : (this.isRival ? '#FF3300' : '#DDDDDD');
-        ctx.fillRect(-4, -1, 8, 2);
+        // 2020年代ロケット噴射コーン（加算グラデーション）
+        const plumeGrad = ctx.createLinearGradient(-15, 0, -4, 0);
+        if (this.isPlayerOwned) {
+            plumeGrad.addColorStop(0, 'rgba(46, 220, 255, 0)');
+            plumeGrad.addColorStop(0.55, 'rgba(255, 170, 50, 0.72)');
+            plumeGrad.addColorStop(1, 'rgba(255, 255, 240, 0.98)');
+        } else {
+            plumeGrad.addColorStop(0, 'rgba(255, 60, 20, 0)');
+            plumeGrad.addColorStop(0.55, 'rgba(255, 110, 40, 0.72)');
+            plumeGrad.addColorStop(1, 'rgba(255, 235, 190, 0.95)');
+        }
+        ctx.fillStyle = plumeGrad;
+        ctx.beginPath();
+        ctx.moveTo(-4, -2);
+        ctx.lineTo(-14, 0);
+        ctx.lineTo(-4, 2);
+        ctx.closePath();
+        ctx.fill();
 
-        // Tip
-        ctx.fillStyle = this.isRival ? '#FFAA00' : '#888888';
-        ctx.fillRect(3, -1, 2, 2);
+        // Body（立体ミサイル胴体＋鋭利な弾頭）
+        ctx.fillStyle = this.isPlayerOwned ? '#F5FAFF' : (this.isRival ? '#FF4433' : '#C8D4E0');
+        ctx.fillRect(-4, -1.5, 7, 3);
+        ctx.fillStyle = this.isPlayerOwned ? '#FFB930' : (this.isRival ? '#FFAA22' : '#7A8CA0');
+        ctx.beginPath();
+        ctx.moveTo(3, -1.5);
+        ctx.lineTo(6.5, 0);
+        ctx.lineTo(3, 1.5);
+        ctx.closePath();
+        ctx.fill();
 
         ctx.restore();
     }

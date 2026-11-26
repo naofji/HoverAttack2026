@@ -370,7 +370,13 @@ export function createWaterRenderer(env) {
                 }
             }
 
-            // 各セグメントを平均水位で水平に描く
+            // 各セグメントを平均水位で水平に描く（2020年代: 水面グロー＋コースティクス）
+            // テスト用の簡易モック ctx（save 未実装・水面パス数を moveTo で計測）にも配慮し、
+            // 水面パス自体は1本のまま shadowBlur で光彩を与え、コースティクスは fillRect で重ねる。
+            const prevShadowBlur = ctx.shadowBlur;
+            const prevShadowColor = ctx.shadowColor;
+            ctx.shadowColor = '#3CE8FF';
+            ctx.shadowBlur = 7;
             ctx.strokeStyle = WATER_SURFACE_COLOR;
             ctx.lineWidth = WATER_SURFACE_LINE_WIDTH;
             ctx.beginPath();
@@ -384,19 +390,43 @@ export function createWaterRenderer(env) {
                 }
             }
             ctx.stroke();
+            ctx.shadowBlur = prevShadowBlur || 0;
+            ctx.shadowColor = prevShadowColor || 'transparent';
+
+            // 水面下のきらめくコースティクス筋（波に合わせてゆっくり横へ流れる）
+            ctx.fillStyle = 'rgba(160, 245, 255, 0.18)';
+            for (const seg of segments) {
+                const avgY = map.getSurfaceY(seg.r, seg.c0);
+                const x0 = seg.c0 * TILE_SIZE;
+                const x1 = (seg.c1 + 1) * TILE_SIZE;
+                const phase = (this.t * 0.55) % 28;
+                for (let x = x0 + phase; x < x1 - 8; x += 28) {
+                    const w = 8 + 4 * Math.sin(x * 0.08 + this.t * 0.06);
+                    const y = avgY + 6 + Math.sin(x * 0.1 + this.t * 0.08) * 2.5;
+                    ctx.fillRect(x, y, w, 1.5);
+                }
+            }
 
             this._drawWaterfalls(ctx, startCol, endCol, startRow, endRow);
             this._drawBubbles(ctx, camX, camY);
         },
-        /** 泡の粒を描く。寿命の最後の8フレームで薄れる */
+        /** 泡の粒を描く（2020年代: 芯＋光沢の丸い輪郭）。寿命の最後の8フレームで薄れる */
         _drawBubbles(ctx, camX, camY) {
             if (this.bubbles.length === 0) return;
+            const canArc = typeof ctx.arc === 'function';
             ctx.fillStyle = WATER_BUBBLE_COLOR;
+            ctx.strokeStyle = 'rgba(215, 252, 255, 0.55)';
+            ctx.lineWidth = 0.8;
             for (const b of this.bubbles) {
                 if (b.x < camX - 4 || b.x > camX + CANVAS_WIDTH + 4 || b.y < camY - 4 || b.y > camY + CANVAS_HEIGHT + 4) continue;
                 const fade = Math.min(1, (b.life - b.age) / 8);
                 if (fade < 1) ctx.globalAlpha = fade;
                 ctx.fillRect(Math.round(b.x - b.size / 2), Math.round(b.y - b.size / 2), b.size, b.size);
+                if (canArc) {
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, Math.max(1.3, b.size * 0.9), 0, Math.PI * 2);
+                    ctx.stroke();
+                }
                 if (fade < 1) ctx.globalAlpha = 1;
             }
         },

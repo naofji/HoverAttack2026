@@ -90,15 +90,15 @@ export const BUFF_SPECS = {
     autoAim: {
         label: 'AUTO AIM',
         units: Math.round(AUTO_AIM_MAX_DURATION / AUTO_AIM_DURATION),
-        ink: '#FF8A1F', head: '#FFD9B0', dim: '#a5651f',
+        ink: '#FF8E2B', head: '#FFE3C2', dim: '#8A5A2B',
     },
     overdrive: {
         label: 'OVERDRIVE',
         units: Math.round(OVERDRIVE_MAX_DURATION / OVERDRIVE_DURATION),
-        ink: '#FFD62B', head: '#FFF3B8', dim: '#a58a1f',
+        ink: '#FFD633', head: '#FFF6C8', dim: '#8C7A2B',
     },
     barH: 9,
-    font: 'bold 10px "Space Mono", monospace',
+    font: 'bold 10px "JetBrains Mono", "Rajdhani", monospace',
 };
 
 // --- ステータスゾーン ---
@@ -110,14 +110,14 @@ export const BUFF_SPECS = {
 // 数字の大きさは SCORE 30 > MISSION 24 > BONUS 21 > TIME 19。BONUS は TIME と
 // 同じく刻々と減るので TIME より大きく取ってある。
 export const STATUS_COLS = { cap: 0, small: 70, capR: 144, bigR: 0 };
-export const HUD_LABEL_FONT = 'bold 10px "Space Mono", monospace';
-export const HUD_LABEL_INK = '#5f8f6f';
-export const SCORE_FONT = 'bold 30px "Space Mono", monospace';
-export const SCORE_INK = '#F4F8F4';    // 白。BONUS の緑→黄→赤と役割を分ける
-export const MISSION_FONT = 'bold 24px "Space Mono", monospace';
-export const TIME_FONT = 'bold 19px "Space Mono", monospace';
-export const TIME_INK = '#E8F0E8';
-export const BONUS_FONT = 'bold 21px "Space Mono", monospace';
+export const HUD_LABEL_FONT = 'bold 10px "JetBrains Mono", "Rajdhani", monospace';
+export const HUD_LABEL_INK = '#6CA6CC';
+export const SCORE_FONT = 'bold 30px "JetBrains Mono", monospace';
+export const SCORE_INK = '#F0F7FF';    // 白。BONUS の緑→黄→赤と役割を分ける
+export const MISSION_FONT = 'bold 24px "JetBrains Mono", monospace';
+export const TIME_FONT = 'bold 19px "JetBrains Mono", monospace';
+export const TIME_INK = '#E6F2FF';
+export const BONUS_FONT = 'bold 21px "JetBrains Mono", monospace';
 
 /** デバッグ札のX。ステータスゾーンの左側の余りに置く。 */
 export const DEBUG_BADGE_DX = 0;

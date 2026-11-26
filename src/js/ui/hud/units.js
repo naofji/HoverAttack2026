@@ -74,7 +74,7 @@ export const HudUnits = {
         ctx.font = HUD_LABEL_FONT;
         ctx.fillStyle = HUD_LABEL_INK;
         ctx.fillText(label, zoneX + UNIT_COLS.label, y);
-        ctx.font = 'bold 18px "Space Mono", monospace';
+        ctx.font = 'bold 18px "JetBrains Mono", monospace';
         // 残機を拾った直後は数字を金色に点滅させる（lifeUpTimer を持つのは自機だけ）
         const lifeUp = unit && unit.lifeUpTimer > 0 && Math.floor(unit.lifeUpTimer / 6) % 2 === 0;
         ctx.fillStyle = lifeUp ? '#FFE066' : '#FFFFFF';
@@ -89,14 +89,30 @@ export const HudUnits = {
         ctx.fillStyle = HUD_HP_DAMAGE_COLOR;
         ctx.fillRect(barX, barY, barW, hpH);
         const filled = barW * hpRatio;
-        ctx.fillStyle = '#12D64A';
-        ctx.fillRect(barX, barY, filled, hpH);
         if (filled > 0) {
+            if (typeof ctx.createLinearGradient === 'function') {
+                const hpGrad = ctx.createLinearGradient(barX, barY, barX, barY + hpH);
+                hpGrad.addColorStop(0, '#3DFF9A');
+                hpGrad.addColorStop(0.55, '#12D66A');
+                hpGrad.addColorStop(1, '#0A9A4E');
+                ctx.fillStyle = hpGrad;
+            } else {
+                ctx.fillStyle = '#12D66A';
+            }
+            ctx.fillRect(barX, barY, filled, hpH);
+            // 上端グロス
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.fillRect(barX, barY, filled, 2);
             // 先端の明るい線。他のゲージと同じ語彙で「ここが今の値」を示す
-            ctx.fillStyle = '#B6FFCB';
+            ctx.fillStyle = '#D6FFE8';
             ctx.fillRect(barX + filled - 2, barY - 2, 2, hpH + 4);
         }
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+        // セグメントの微細スリット（タクティカル・バー感）
+        ctx.fillStyle = 'rgba(4, 10, 20, 0.32)';
+        for (let s = 1; s < 5; s++) {
+            ctx.fillRect(barX + (barW * s) / 5, barY, 1, hpH);
+        }
+        ctx.strokeStyle = 'rgba(130, 210, 255, 0.24)';
         ctx.lineWidth = 1;
         ctx.strokeRect(barX, barY, barW, hpH);
     },

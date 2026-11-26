@@ -26,17 +26,32 @@ export const HudAlerts = {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 
-                // Draw semi-transparent background box for readability
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-                ctx.fillRect(centerX - 300, centerY - 25, 600, 50);
-                
-                // Border for the box
-                ctx.strokeStyle = '#FF0000';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(centerX - 300, centerY - 25, 600, 50);
+                // 2020年代タクティカル警告バナー（カットコーナー＋クリムゾングラデ）
+                const bx = centerX - 300, by = centerY - 25, bw = 600, bh = 50, cut = 10;
+                if (typeof ctx.createLinearGradient === 'function') {
+                    const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+                    grad.addColorStop(0, 'rgba(60, 8, 18, 0.88)');
+                    grad.addColorStop(1, 'rgba(24, 4, 10, 0.92)');
+                    ctx.fillStyle = grad;
+                } else {
+                    ctx.fillStyle = 'rgba(42, 6, 14, 0.9)';
+                }
+                ctx.beginPath();
+                ctx.moveTo(bx + cut, by); ctx.lineTo(bx + bw - cut, by);
+                ctx.lineTo(bx + bw, by + cut); ctx.lineTo(bx + bw, by + bh - cut);
+                ctx.lineTo(bx + bw - cut, by + bh); ctx.lineTo(bx + cut, by + bh);
+                ctx.lineTo(bx, by + bh - cut); ctx.lineTo(bx, by + cut);
+                ctx.closePath();
+                ctx.fill();
 
-                ctx.fillStyle = '#FF0000';
-                ctx.font = 'bold 24px "Space Mono", monospace';
+                ctx.shadowColor = '#FF2A50';
+                ctx.shadowBlur = 14;
+                ctx.strokeStyle = '#FF3858';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#FFE4E8';
+                ctx.font = 'bold 21px "Orbitron", "JetBrains Mono", monospace';
                 ctx.fillText(`⚠️ WARNING: CRUISE MISSILE LAUNCH IN T-${timerSec}... ⚠️`, centerX, centerY);
                 ctx.restore();
             }

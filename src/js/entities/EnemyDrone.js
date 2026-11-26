@@ -514,33 +514,48 @@ export class EnemyDrone {
 
         // --- Quadcopter Side-View ---
 
-        // 1. Central Core
-        ctx.fillStyle = '#445566'; // Dark blue-gray core
+        // 1. Central Core（ベース色＋2020年代メタリックシェーディング重ね塗り。破片パーツと一致）
+        ctx.fillStyle = '#445566';
         ctx.fillRect(-6, -4, 12, 8);
-        ctx.strokeStyle = '#223344';
+        if (typeof ctx.createLinearGradient === 'function') {
+            const coreShade = ctx.createLinearGradient(0, -4, 0, 4);
+            coreShade.addColorStop(0, 'rgba(180, 220, 255, 0.34)');
+            coreShade.addColorStop(1, 'rgba(5, 12, 24, 0.50)');
+            ctx.fillStyle = coreShade;
+            ctx.fillRect(-6, -4, 12, 8);
+        }
+        ctx.strokeStyle = 'rgba(170, 220, 255, 0.38)';
         ctx.lineWidth = 1;
         ctx.strokeRect(-6, -4, 12, 8);
 
         // 2. Front and Back Arms (extending outwards)
         ctx.fillStyle = '#8899AA';
-        // Front arm
         ctx.fillRect(6, -2, 8, 3);
-        // Back arm
         ctx.fillRect(-14, -2, 8, 3);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(6, -2, 8, 1);
+        ctx.fillRect(-14, -2, 8, 1);
 
         // 3. Motor Pods at end of arms
         ctx.fillStyle = '#334455';
         ctx.fillRect(12, -4, 4, 6); // Front pod
         ctx.fillRect(-16, -4, 4, 6); // Back pod
 
-        // 4. Attack Indicator / Eye
-        // Blinks red when attacking, yellow otherwise
+        // 4. Attack Indicator / Glowing Optical Eye
         const isAlerted = (this.state === 'attack' || this.state === 'kamikaze');
-        ctx.fillStyle = (isAlerted && this.blinkTimer % 8 < 4) ? '#FF2222' : '#FFCC00';
+        const eyeColor = (isAlerted && this.blinkTimer % 8 < 4) ? '#FF2222' : '#FFCC00';
+        ctx.save();
+        ctx.shadowColor = eyeColor;
+        ctx.shadowBlur = 7;
+        ctx.fillStyle = eyeColor;
         ctx.beginPath();
-        // Positioned on the lower front side of the core
         ctx.arc(4, 2, 2.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(4.5, 1.5, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
         // 5. Underside Gun/Payload bay
         ctx.fillStyle = '#222222';

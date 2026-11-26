@@ -413,45 +413,114 @@ export class Carrier {
     }
 
     _drawHull(ctx, x, drawY) {
-        // Bottom hull
+        const deckW = this.platformRight - this.platformLeft;
+        const deckX = x + this.platformLeft;
+
+        ctx.save();
+
+        // 1) ベース船体（破片パーツ carrierParts と座標・色を一致させる）
         ctx.fillStyle = '#1a3a6a';
         ctx.fillRect(x + 4, drawY + 14, 56, 16);
-
-        // Top hull (red accent)
         ctx.fillStyle = '#AA2222';
         ctx.fillRect(x + 8, drawY + 8, 48, 8);
-
-        // Platform deck
         ctx.fillStyle = '#CC9900';
-        ctx.fillRect(x + this.platformLeft, drawY + 4, this.platformRight - this.platformLeft, 5);
-
-        // Platform surface line
+        ctx.fillRect(deckX, drawY + 4, deckW, 5);
         ctx.fillStyle = '#FFCC00';
-        ctx.fillRect(x + this.platformLeft, drawY + 4, this.platformRight - this.platformLeft, 2);
-
-        // Cockpit window
+        ctx.fillRect(deckX, drawY + 4, deckW, 2);
         ctx.fillStyle = '#00AAFF';
         ctx.fillRect(x + 28, drawY + 10, 8, 4);
 
-        // Hull border
-        // ctx.strokeStyle = '#0a1a3a';
-        // ctx.strokeRect(x + 4, drawY + 4, 56, 26);
+        // 2) 2020年代 HD-2D メタリックシェーディング＆着艦誘導灯オーバーレイ
+        if (typeof ctx.createLinearGradient === 'function') {
+            const hullShade = ctx.createLinearGradient(x, drawY + 14, x, drawY + 30);
+            hullShade.addColorStop(0, 'rgba(130, 195, 255, 0.28)');
+            hullShade.addColorStop(0.5, 'rgba(30, 70, 130, 0.04)');
+            hullShade.addColorStop(1, 'rgba(3, 10, 24, 0.56)');
+            ctx.fillStyle = hullShade;
+            ctx.fillRect(x + 4, drawY + 14, 56, 16);
+
+            const topShade = ctx.createLinearGradient(x, drawY + 8, x, drawY + 16);
+            topShade.addColorStop(0, 'rgba(255, 160, 175, 0.34)');
+            topShade.addColorStop(1, 'rgba(40, 4, 12, 0.42)');
+            ctx.fillStyle = topShade;
+            ctx.fillRect(x + 8, drawY + 8, 48, 8);
+        }
+
+        // パネルライン＆リムハイライト
+        ctx.fillStyle = 'rgba(180, 228, 255, 0.28)';
+        ctx.fillRect(x + 5, drawY + 14, 54, 1);
+        ctx.fillStyle = 'rgba(5, 12, 26, 0.45)';
+        ctx.fillRect(x + 18, drawY + 15, 1, 14);
+        ctx.fillRect(x + 45, drawY + 15, 1, 14);
+        ctx.fillRect(x + 4, drawY + 22, 56, 1);
+        ctx.fillStyle = 'rgba(255, 210, 215, 0.35)';
+        ctx.fillRect(x + 8, drawY + 8, 48, 1);
+
+        // 甲板上面の鏡面リム＆流れる着艦誘導灯
+        ctx.fillStyle = '#FFF0A8';
+        ctx.fillRect(deckX, drawY + 4, deckW, 1.5);
+        const phase = Math.floor(Date.now() / 160) % 4;
+        for (let i = 0; i < 4; i++) {
+            const lx = deckX + 4 + i * ((deckW - 10) / 3);
+            ctx.fillStyle = (i === phase) ? '#2EE6FF' : 'rgba(46, 230, 255, 0.25)';
+            ctx.fillRect(lx, drawY + 6.5, 3, 1.5);
+        }
+
+        // ブリッジウィンドウ発光＋斜め反射
+        ctx.shadowColor = '#2EE6FF';
+        ctx.shadowBlur = 7;
+        ctx.fillStyle = 'rgba(180, 248, 255, 0.72)';
+        ctx.fillRect(x + 29, drawY + 10.5, 4, 1.2);
+        ctx.restore();
     }
 
     _drawEngines(ctx, x, drawY) {
-        // Engine pods
+        ctx.save();
+        // ベースエンジンポッド（破片パーツと一致）
         ctx.fillStyle = '#2255AA';
         ctx.fillRect(x, drawY + 18, 8, 10);
         ctx.fillRect(x + 56, drawY + 18, 8, 10);
+        // メタリック陰影オーバーレイ
+        if (typeof ctx.createLinearGradient === 'function') {
+            const podShade = ctx.createLinearGradient(0, drawY + 18, 0, drawY + 28);
+            podShade.addColorStop(0, 'rgba(170, 220, 255, 0.32)');
+            podShade.addColorStop(1, 'rgba(4, 14, 34, 0.52)');
+            ctx.fillStyle = podShade;
+            ctx.fillRect(x, drawY + 18, 8, 10);
+            ctx.fillRect(x + 56, drawY + 18, 8, 10);
+        }
+        ctx.fillStyle = 'rgba(200, 235, 255, 0.38)';
+        ctx.fillRect(x, drawY + 18, 8, 1);
+        ctx.fillRect(x + 56, drawY + 18, 8, 1);
 
-        // Thruster glow (animated)
-        const time = Date.now() / 150;
-        const glowOffset = Math.sin(time) * 2;
-        ctx.fillStyle = '#00CCFF';
-        ctx.fillRect(x + 1, drawY + 28, 6, 4 + glowOffset);
-        ctx.fillRect(x + 57, drawY + 28, 6, 4 + glowOffset);
-        ctx.fillRect(x + 20, drawY + 30, 6, 5 + glowOffset);
-        ctx.fillRect(x + 38, drawY + 30, 6, 5 + glowOffset);
+        // Thruster plumes（2020年代加算プラズマ噴射）
+        const time = Date.now() / 130;
+        const glowOffset = Math.sin(time) * 2.2;
+        const nozzles = [
+            { nx: x + 4, ny: drawY + 28, len: 7 + glowOffset, w: 6 },
+            { nx: x + 60, ny: drawY + 28, len: 7 + glowOffset, w: 6 },
+            { nx: x + 23, ny: drawY + 30, len: 8 + glowOffset, w: 6 },
+            { nx: x + 41, ny: drawY + 30, len: 8 + glowOffset, w: 6 },
+        ];
+        ctx.globalCompositeOperation = 'lighter';
+        for (const n of nozzles) {
+            if (typeof ctx.createLinearGradient === 'function') {
+                const g = ctx.createLinearGradient(n.nx, n.ny, n.nx, n.ny + n.len);
+                g.addColorStop(0, 'rgba(235, 253, 255, 0.95)');
+                g.addColorStop(0.45, 'rgba(46, 220, 255, 0.72)');
+                g.addColorStop(1, 'rgba(20, 120, 255, 0)');
+                ctx.fillStyle = g;
+            } else {
+                ctx.fillStyle = '#00CCFF';
+            }
+            ctx.beginPath();
+            ctx.moveTo(n.nx - n.w / 2, n.ny);
+            ctx.lineTo(n.nx + n.w / 2, n.ny);
+            ctx.lineTo(n.nx, n.ny + n.len);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
     }
 
     _drawDockingIndicator(ctx, x, drawY) {

@@ -6,8 +6,8 @@
 // --- HUD ---
 export const HUD_TOP_HEIGHT = 60; // Expanded to fit 2 rows
 export const HUD_BOTTOM_HEIGHT = 0;
-export const HUD_FONT = 'bold 16px "Space Mono", monospace';
-export const HUD_BG_COLOR = 'rgba(0, 0, 0, 0.85)';
+export const HUD_FONT = '600 15px "JetBrains Mono", "Rajdhani", monospace';
+export const HUD_BG_COLOR = 'rgba(6, 11, 22, 0.86)';
 
 // --- Mini-map (実際の地形を縮小して焼く。tile cache を drawImage で縮小するだけなので
 // 見た目は本編と一致する。彩度・明度だけここで落として背景に沈める) ---
@@ -88,9 +88,13 @@ export const MINIMAP_OVERLAP_ALPHA = 0.6;
 // （0.05 で8フレーム）
 export const MINIMAP_OVERLAP_FADE_SPEED = 0.1;
 
-// --- Online leaderboard (GAS Web App). Paste your deployed /exec URL here. ---
-// Leave empty to run fully offline (local ranking only). See docs gas-setup.md.
-export const LEADERBOARD_URL = 'https://script.google.com/macros/s/AKfycbyVQ4loEQENSOV3f6zv4lZ-_Z4HxDT3xDh4IJjQiW1INdtTt6qOaLsN5FdJTI7FjWHD/exec';
+// --- Online leaderboard (HoverAttack2026 / Leaderboard2026.gsheet) ---
+// 対象スプレッドシート: leaderboard_public/Leaderboard2026.gsheet
+//   doc_id: 1Dkis8fvmpBYQBNybVajdw8M3m101z_HaDlItT5cN-zs
+// 現行 HoverAttack の Leaderboard.gsheet と分離するため空にしてある（オフライン安全動作）。
+// docs/superpowers/specs/2026-11-26-hoverattack2026-gas-setup.md の手順で GAS をデプロイ後、
+// 発行された /exec URL をここへ貼り付ける。
+export const LEADERBOARD_URL = '';
 // オンラインランキングの1回の通信で待つ上限（ms）。5000 → 10000（2026-11-07）。
 // GAS の /exec は実測 3.0 / 4.3 / 5.8 秒で、5秒だと混んでいなくても時々打ち切られて
 // 「オフライン」扱いになっていた（GAS の起動の遅さと、doGet が全行を読むため。

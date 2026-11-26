@@ -203,12 +203,20 @@ export const MapRender = {
         // 以降の描画をこの多角形内に制限
         ctx.clip();
 
-        // 2. ブロックごとの明度バリエーション（5段階）
+        // 2. ブロックごとの明度バリエーション（5段階）＋ 2020年代 HD-2D 立体ライティング勾配
         const v = Math.floor(rng(80) * 5);
         if (v === 0) { ctx.fillStyle = 'rgba(0,0,0,0.09)'; ctx.fillRect(x, y, S, S); }
         if (v === 1) { ctx.fillStyle = 'rgba(0,0,0,0.04)'; ctx.fillRect(x, y, S, S); }
         if (v === 3) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x, y, S, S); }
         if (v === 4) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, S, S); }
+
+        // 左上からのキーライトと右下へのアンビエントオクルージョン（タイルキャッシュに焼き込み）
+        const shadeGrad = ctx.createLinearGradient(x, y, x + S, y + S);
+        shadeGrad.addColorStop(0.0, 'rgba(210, 238, 255, 0.14)');
+        shadeGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.0)');
+        shadeGrad.addColorStop(1.0, 'rgba(4, 10, 22, 0.28)');
+        ctx.fillStyle = shadeGrad;
+        ctx.fillRect(x, y, S, S);
 
         // 3. 凹角の影ノッチ（隣ブロックとの接合部に小さな暗い三角）
         const NOTCH = 4;
@@ -352,25 +360,26 @@ export const MapRender = {
             ctx.stroke();
         }
 
-        // 6. ハードブロックのダメージクラック（被ダメージ1回につき2本追加）
+        // 6. ハードブロックのダメージクラック（被ダメージ1回につき2本追加・2020年代エネルギー亀裂表現）
         if (block === BLOCK_HARD && this.blockHP[r][c] < HARD_BLOCK_HP) {
             const damageTaken = HARD_BLOCK_HP - this.blockHP[r][c];
             const crackCount = Math.min(damageTaken * 2, 4);
-            // 各クラックのスタイル定義（後から入るほど濃く・太く）
             const crackStyles = [
-                { color: 'rgba(255,255,255,0.38)', width: 1 },
-                { color: 'rgba(255,255,255,0.44)', width: 1 },
-                { color: 'rgba(255,255,255,0.52)', width: 1.5 },
-                { color: 'rgba(255,255,255,0.62)', width: 1.5 },
+                { glow: 'rgba(60, 220, 255, 0.45)', core: 'rgba(235, 250, 255, 0.65)', width: 1 },
+                { glow: 'rgba(60, 220, 255, 0.55)', core: 'rgba(240, 252, 255, 0.72)', width: 1 },
+                { glow: 'rgba(255, 175, 65, 0.60)', core: 'rgba(255, 245, 210, 0.80)', width: 1.4 },
+                { glow: 'rgba(255, 110, 50, 0.72)', core: 'rgba(255, 250, 225, 0.90)', width: 1.6 },
             ];
             for (let ci = 0; ci < crackCount; ci++) {
-                const base = 100 + ci * 4; // rng の他用途と被らないシード帯
-                ctx.strokeStyle = crackStyles[ci].color;
+                const base = 100 + ci * 4;
+                const x1 = x + 1 + rng(base) * (S - 2), y1 = y + 1 + rng(base + 1) * (S - 2);
+                const x2 = x + 1 + rng(base + 2) * (S - 2), y2 = y + 1 + rng(base + 3) * (S - 2);
+                ctx.strokeStyle = crackStyles[ci].glow;
+                ctx.lineWidth = crackStyles[ci].width + 1.6;
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+                ctx.strokeStyle = crackStyles[ci].core;
                 ctx.lineWidth = crackStyles[ci].width;
-                ctx.beginPath();
-                ctx.moveTo(x + 1 + rng(base) * (S - 2), y + 1 + rng(base + 1) * (S - 2));
-                ctx.lineTo(x + 1 + rng(base + 2) * (S - 2), y + 1 + rng(base + 3) * (S - 2));
-                ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
             }
         }
 
@@ -378,48 +387,49 @@ export const MapRender = {
     },
 
     /**
-     * 壊せない装甲（地形の縁）の絵。1タイルごとに4辺へ面取りが付く磨かれた板。
-     * 要塞の金属は以前これを共有していたが、並べるとボタンの格子に見えたので
-     * world/panelBlocks.js の drawMetalPanel に分けた
+     * 壊せない装甲（地形の縁）の絵。2020年代ブラシ仕上げメタリック装甲板＋リベット。
      */
     _drawPolishedBlock(ctx, x, y, S, style = this.blockStyles[BLOCK_INDESTRUCTIBLE]) {
-        const B = 3; // ベベル幅
-        const gloss = 1;
+        const B = 2.5; // ベベル幅
 
-        // ベース塗り
+        // ベース塗り＋斜めメタリック・ブラシグラデーション
         ctx.fillStyle = style.fill;
         ctx.fillRect(x, y, S, S);
+        const metalGrad = ctx.createLinearGradient(x, y, x + S, y + S);
+        metalGrad.addColorStop(0.0, 'rgba(210, 236, 255, 0.24)');
+        metalGrad.addColorStop(0.45, 'rgba(130, 165, 200, 0.04)');
+        metalGrad.addColorStop(1.0, 'rgba(5, 12, 24, 0.44)');
+        ctx.fillStyle = metalGrad;
+        ctx.fillRect(x, y, S, S);
 
-        // 上面ハイライト（光が当たる面）
-        ctx.fillStyle = `rgba(255,255,255,${(0.38 * gloss).toFixed(3)})`;
+        // 上左ハイライトベベル・下右シャドウベベル
+        ctx.fillStyle = 'rgba(215, 242, 255, 0.30)';
         ctx.fillRect(x, y, S, B);
-        // 左面ハイライト
-        ctx.fillStyle = `rgba(255,255,255,${(0.22 * gloss).toFixed(3)})`;
+        ctx.fillStyle = 'rgba(195, 228, 255, 0.16)';
         ctx.fillRect(x, y + B, B, S - B);
-
-        // 下面シャドウ
-        ctx.fillStyle = 'rgba(0,0,0,0.50)';
+        ctx.fillStyle = 'rgba(0, 6, 16, 0.52)';
         ctx.fillRect(x, y + S - B, S, B);
-        // 右面シャドウ
-        ctx.fillStyle = 'rgba(0,0,0,0.34)';
+        ctx.fillStyle = 'rgba(0, 6, 16, 0.34)';
         ctx.fillRect(x + S - B, y, B, S - B);
 
-        // 内側の陰刻ライン（機械加工されたタイル感）
-        ctx.strokeStyle = `rgba(255,255,255,${(0.13 * gloss).toFixed(3)})`;
+        // 内側の機械加工溝＆斜め鏡面バンド
+        ctx.strokeStyle = 'rgba(155, 215, 255, 0.20)';
         ctx.lineWidth = 1;
         ctx.strokeRect(x + B + 0.5, y + B + 0.5, S - 2 * B - 1, S - 2 * B - 1);
 
-        // 光沢スポット（左上に小さな鏡面ハイライト）
-        const inner = S - 2 * B;
-        ctx.fillStyle = `rgba(255,255,255,${(0.24 * gloss).toFixed(3)})`;
-        ctx.fillRect(x + B, y + B, Math.ceil(inner * 0.55), Math.ceil(inner * 0.38));
+        // 四隅のマイクロリベット
+        ctx.fillStyle = 'rgba(220, 244, 255, 0.38)';
+        ctx.fillRect(x + 3.5, y + 3.5, 1.5, 1.5);
+        ctx.fillRect(x + S - 5, y + 3.5, 1.5, 1.5);
+        ctx.fillRect(x + 3.5, y + S - 5, 1.5, 1.5);
+        ctx.fillRect(x + S - 5, y + S - 5, 1.5, 1.5);
 
-        // エッジラインで個々のタイル境界をくっきり示す（焼けると縁の艶も落ちる）
-        ctx.fillStyle = `rgba(255,255,255,${(0.62 * gloss).toFixed(3)})`;
-        ctx.fillRect(x, y, S, 1);           // 上端
-        ctx.fillRect(x, y, 1, S);           // 左端
-        ctx.fillStyle = 'rgba(0,0,0,0.68)';
-        ctx.fillRect(x, y + S - 1, S, 1);   // 下端
-        ctx.fillRect(x + S - 1, y, 1, S);   // 右端
+        // エッジラインでタイル境界を精密に示す
+        ctx.fillStyle = 'rgba(200, 238, 255, 0.48)';
+        ctx.fillRect(x, y, S, 1);
+        ctx.fillRect(x, y, 1, S);
+        ctx.fillStyle = 'rgba(0, 4, 12, 0.72)';
+        ctx.fillRect(x, y + S - 1, S, 1);
+        ctx.fillRect(x + S - 1, y, 1, S);
     },
 };

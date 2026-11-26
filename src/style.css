@@ -1,13 +1,13 @@
 body {
     margin: 0;
     padding: 0;
-    background-color: #111;
-    color: #fff;
+    background: radial-gradient(circle at 50% 45%, #0c1424 0%, #050810 75%, #020408 100%);
+    color: #e6f3ff;
     display: flex;
     justify-content: center;
     align-items: center;
     height: 100vh;
-    font-family: 'Space Mono', 'Courier New', Courier, monospace;
+    font-family: 'Rajdhani', 'JetBrains Mono', system-ui, sans-serif;
     overflow: hidden;
     /* 4:3 でない画面に出る黒帯の上でも矢印を見せない。
        canvas だけに cursor:none を掛けていた頃は帯の上で矢印が復活していた */
@@ -21,8 +21,9 @@ body {
 
 canvas {
     display: block;
-    background-color: #000;
-    image-rendering: pixelated;
+    background-color: #04070d;
+    /* HoverAttack2026: 80年代の pixelated を外し、滑らかな高精細 HD-2D 描画を行う */
+    image-rendering: auto;
     cursor: none;
 
     /* 内部解像度 1366x768 は据え置きのまま、表示だけ 16:9 を保って最大化する。

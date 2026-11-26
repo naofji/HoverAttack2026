@@ -1,0 +1,93 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LightingPass } from '../src/js/world/LightingPass.js';
+import { PostFX } from '../src/js/ui/PostFX.js';
+import { ScreenRenderer } from '../src/js/ui/ScreenRenderer.js';
+import {
+    SETTINGS_STORAGE_KEY, BGM_VOLUME_STORAGE_KEY, LEADERBOARD_URL,
+} from '../src/js/utils/Constants.js';
+import { PROGRESS_STORAGE_KEY } from '../src/js/utils/saveData.js';
+import { makeFakeCtx } from './helpers/fake-ctx.js';
+
+test('HoverAttack2026: ストレージキーとランキング URL が現行 HoverAttack と分離されている', () => {
+    assert.ok(SETTINGS_STORAGE_KEY.startsWith('hoverattack2026'), SETTINGS_STORAGE_KEY);
+    assert.ok(BGM_VOLUME_STORAGE_KEY.startsWith('hoverattack2026'), BGM_VOLUME_STORAGE_KEY);
+    assert.ok(PROGRESS_STORAGE_KEY.startsWith('hoverattack2026'), PROGRESS_STORAGE_KEY);
+    // 現行 Leaderboard.gsheet のデプロイ URL を誤って使っていないこと
+    assert.equal(LEADERBOARD_URL.includes('AKfycbyVQ4loEQENSOV3f6zv4lZ-_Z4HxDT3xDh4IJjQiW1INdtTt6qOaLsN5FdJTI7FjWHD'), false);
+});
+
+test('HoverAttack2026: タイトル画面に HOVER ATTACK と 2026 ロゴが描かれる', () => {
+    const ctx = makeFakeCtx();
+    const renderer = new ScreenRenderer({
+        canvas: { width: 1366, height: 768 },
+        mode: 'normal',
+        titleMenuItems: () => ['start'],
+        selectedTitleItem: () => 'start',
+    });
+    renderer.drawTitleScreen(ctx);
+    const texts = ctx.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
+    assert.ok(texts.includes('HOVER ATTACK'), 'メインロゴ HOVER ATTACK が無い');
+    assert.ok(texts.includes('2026'), '2026 エンブレムが無い');
+});
+
+test('HoverAttack2026: LightingPass が全 backdrop と発光体で安全に描画し save/restore が揃う', () => {
+    const lp = new LightingPass();
+    for (const kind of ['cave', 'wet', 'snow', 'fog', 'machine']) {
+        const ctx = makeFakeCtx();
+        lp.drawAtmosphere(ctx, 120, 40, 1366, 768, kind, 1000);
+        const saves = ctx.calls.filter((c) => c.name === 'save').length;
+        const restores = ctx.calls.filter((c) => c.name === 'restore').length;
+        assert.equal(saves, restores, `${kind}: save/restore 不一致`);
+        assert.ok(ctx.calls.length > 10, `${kind}: 大気描画が空`);
+    }
+
+    const ctx = makeFakeCtx();
+    lp.drawBloom(ctx, {
+        camera: { x: 0, y: 0 },
+        canvas: { width: 1366, height: 768 },
+        player: { alive: true, x: 100, y: 100, width: 20, height: 24, hovering: true, overdriveActive: true },
+        carrier: { alive: true, x: 200, y: 120, width: 64, height: 32 },
+        projectiles: [{ alive: true, x: 150, y: 110, isPlayerOwned: true }],
+        enemyBullets: [
+            { alive: true, x: 300, y: 120, isBaseLaser: true },
+            { alive: true, x: 320, y: 130, isReflectBeam: true },
+            { alive: true, x: 340, y: 140, isCruiseMissile: true },
+        ],
+        enemies: [{ alive: true, x: 400, y: 150, width: 40, height: 40, isBase: true, laserCharging: true }],
+        pickups: [{ alive: true, x: 180, y: 150, width: 16, height: 16 }],
+        orbs: [{ x: 240, y: 160, width: 24, height: 24 }],
+        barriers: [{ active: true, fieldRect: { x: 260, y: 80, width: 8, height: 96 } }],
+        electricFloors: [{ active: true, rect: { x: 280, y: 180, width: 48, height: 8 } }],
+        landmines: [{ alive: true, x: 160, y: 180, width: 12, height: 12 }],
+        flag: { alive: true, x: 500, y: 200 },
+        particles: [{ alive: true, x: 150, y: 150, maxSize: 24, lifetime: 8, maxLifetime: 15 }],
+        map: { town: { fire: { sources: [{ x: 220, y: 160 }] } } },
+    }, 2000);
+    const saves = ctx.calls.filter((c) => c.name === 'save').length;
+    const restores = ctx.calls.filter((c) => c.name === 'restore').length;
+    assert.equal(saves, restores);
+    assert.ok(ctx.calls.length > 20);
+});
+
+test('HoverAttack2026: PostFX は被弾時の HP 減少を検知してエッジフラッシュを出し時間経過で減衰する', () => {
+    const fx = new PostFX();
+    const game = {
+        canvas: { width: 1366, height: 768 },
+        player: { alive: true, hp: 100, overdriveActive: false },
+        map: { backdrop: { backdrop: 'machine' } },
+    };
+    const ctx1 = makeFakeCtx();
+    fx.draw(ctx1, game, 1000);
+    assert.equal(fx._damageFlash, 0);
+
+    // 被弾
+    game.player.hp = 70;
+    const ctx2 = makeFakeCtx();
+    fx.draw(ctx2, game, 1016);
+    assert.ok(fx._damageFlash > 0.3, '被弾フラッシュが発火していない');
+
+    const prev = fx._damageFlash;
+    fx.draw(makeFakeCtx(), game, 1032);
+    assert.ok(fx._damageFlash < prev, '被弾フラッシュが減衰していない');
+});

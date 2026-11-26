@@ -143,9 +143,9 @@ export const SE_FADE_OUT_SECONDS = 0.5;
 export const VOLUME_STEP_COARSE = 0.1;
 export const VOLUME_STEP_FINE = 0.05;
 export const BGM_VOLUME_DEFAULT = 1.0;
-export const BGM_VOLUME_STORAGE_KEY = 'hoverAttack.bgmVolume';
+export const BGM_VOLUME_STORAGE_KEY = 'hoverattack2026.bgmVolume';
 // 設定はまとめて1キーに入れる。項目を足すたびにキーが増えるのを避けるため。
-export const SETTINGS_STORAGE_KEY = 'hoverattack.settings';
+export const SETTINGS_STORAGE_KEY = 'hoverattack2026.settings';
 // 変更した瞬間だけ表示する。常時出しているとプレイの邪魔になる。
 export const VOLUME_HUD_FRAMES = 120;      // 約2秒
 export const VOLUME_HUD_FADE_FRAMES = 30;  // 最後の0.5秒で消える

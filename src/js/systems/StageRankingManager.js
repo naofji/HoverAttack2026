@@ -4,7 +4,7 @@ import { STAGE_COUNT } from '../utils/Constants.js';
 // Two lists per stage: fastest time (asc) and high score (desc), top 5 each.
 // ============================================
 
-const STAGE_KEY = 'hoverattack_stage_rankings';
+const STAGE_KEY = 'hoverattack2026_stage_rankings';
 export const STAGE_TOP = 5;
 // 面の数の置き場は Constants.js。ここを import している既存のファイル・テストのために名前を通しておく
 export { STAGE_COUNT };

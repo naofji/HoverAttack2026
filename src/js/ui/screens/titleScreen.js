@@ -16,46 +16,187 @@ import { STAGE_PALETTES } from '../../utils/Constants.js';
 import { lerpColor } from '../../utils/color.js';
 import { MODES, MODE_ORDER } from '../../utils/modes.js';
 import { drawStageScene, stageTitle } from '../StageScene.js';
-import { UI, font, glow, drawFrame, drawScanlines } from '../theme.js';
+import { UI, font, displayFont, glow, drawFrame, drawScanlines, drawScreenBg } from '../theme.js';
 
 export const TitleScreen = {
     drawTitleScreen(ctx) {
-        const ASCII_LOGO = [
-            "    __  ______ _    ____________     ___  _______________   ________ __",
-            "   / / / / __ \\ |  / / ____/ __ \\   /   |/_  __/_  __/   | / ____/ //_/",
-            "  / /_/ / / / / | / / __/ / /_/ /  / /| | / /   / / / /| |/ /   / ,<  ",
-            " / __  / /_/ /| |/ / /___/ _, _/  / ___ |/ /   / / / ___ / /___/ /| |  ",
-            "/_/ /_/\\____/ |___/_____/_/ |_|  /_/  |_/_/   /_/ /_/  |_\\____/_/ |_|  "
-        ];
-
         const canvas = this.game.canvas;
+        const W = canvas.width;
+        const H = canvas.height;
+        const now = Date.now();
+        const t = now * 0.001;
 
-        // ロゴは画面の主役なので、いちばん強い発光をかける。
-        ctx.save();
-        ctx.fillStyle = UI.ok;
-        ctx.font = font('body', true);
-        ctx.textAlign = 'left';
-        glow(ctx, UI.ok, 'hard');
+        // 1) モダン SF ディープスペース背景＋透視遠近グリッド
+        drawScreenBg(ctx, W, H);
+        this._drawTitlePerspectiveGrid(ctx, W, H, t);
 
-        // 実測して中央に置く（従来は 1文字9.6px という近似だった）
-        const logoWidth = ctx.measureText(ASCII_LOGO[4]).width;
-        const startX = Math.round((canvas.width - logoWidth) / 2);
-        const startY = canvas.height / 3 - 40;
-
-        for (let i = 0; i < ASCII_LOGO.length; i++) {
-            ctx.fillText(ASCII_LOGO[i], startX, startY + (i * 18));
-        }
-        ctx.restore();
-
+        // 2) 現行と同じ面の環境演出（雪・霧・水滴）を背後に重ねる
         this._drawDemoEnvironment(ctx, this._titleStageIndex());
 
-        drawScanlines(ctx, canvas.width, canvas.height);
+        // 3) 2020年代ベクター・メタリックロゴ「HOVER ATTACK 2026」
+        this._drawHeroLogo2026(ctx, W, H, t);
 
+        // drawScreenBg がすでにホロライン（1パスぶん）を引いているため二重掛けしない
         this._drawTitleMenu(ctx, canvas);
 
         this._drawModeSelector(ctx, canvas);
 
         this._drawKeyLegend(ctx, canvas);
+    },
+
+    /** タイトル下部の透視遠近ホログリッドと浮遊パーティクル */
+    _drawTitlePerspectiveGrid(ctx, W, H, t) {
+        ctx.save();
+        const horizonY = H * 0.56;
+        const glowGrad = ctx.createRadialGradient(W / 2, horizonY, 10, W / 2, horizonY, W * 0.48);
+        glowGrad.addColorStop(0, 'rgba(46, 230, 255, 0.16)');
+        glowGrad.addColorStop(0.55, 'rgba(30, 100, 210, 0.06)');
+        glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, horizonY - 220, W, 420);
+
+        // 遠近ライン
+        ctx.strokeStyle = 'rgba(46, 230, 255, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = -8; i <= 8; i++) {
+            const topX = W / 2 + i * 56;
+            const botX = W / 2 + i * 210;
+            ctx.moveTo(topX, horizonY);
+            ctx.lineTo(botX, H);
+        }
+        const scroll = (t * 0.45) % 1;
+        for (let r = 0; r < 8; r++) {
+            const k = Math.pow((r + scroll) / 8, 1.85);
+            const y = horizonY + k * (H - horizonY);
+            ctx.moveTo(0, y);
+            ctx.lineTo(W, y);
+        }
+        ctx.stroke();
+
+        // 浮遊する光のダスト
+        for (let i = 0; i < 28; i++) {
+            const px = ((i * 197.3 + t * (14 + (i % 5) * 6)) % W + W) % W;
+            const py = ((i * 89.7 + Math.sin(t * 0.8 + i) * 28) % (H * 0.72) + H * 0.72) % (H * 0.72);
+            const alpha = 0.16 + 0.24 * Math.abs(Math.sin(t * 1.6 + i * 1.3));
+            ctx.fillStyle = (i % 4 === 0) ? `rgba(255, 195, 75, ${alpha})` : `rgba(80, 225, 255, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(px, py, (i % 3 === 0) ? 2.1 : 1.3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    },
+
+    /** HOVER ATTACK 2026 メインエンブレム（メタリックグラデ＋スキャン光沢＋2026バッジ） */
+    _drawHeroLogo2026(ctx, W, H, t) {
+        const cx = W / 2;
+        const baseY = Math.round(H * 0.30);
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 背後のエネルギーハロー
+        const halo = ctx.createRadialGradient(cx, baseY + 12, 16, cx, baseY + 12, 420);
+        halo.addColorStop(0, 'rgba(46, 230, 255, 0.22)');
+        halo.addColorStop(0.5, 'rgba(28, 110, 220, 0.08)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(cx - 440, baseY - 110, 880, 250);
+
+        // 上部タクティカルヘッダ
+        ctx.font = font('micro', true);
+        ctx.fillStyle = 'rgba(134, 185, 230, 0.85)';
+        ctx.fillText('NEXT-GEN TACTICAL MECH ASSAULT // HD EDITION', cx, baseY - 62);
+
+        // 左右のウイング装飾ライン
+        const wingGradL = ctx.createLinearGradient(cx - 390, 0, cx - 180, 0);
+        wingGradL.addColorStop(0, 'rgba(46, 230, 255, 0)');
+        wingGradL.addColorStop(1, 'rgba(46, 230, 255, 0.65)');
+        ctx.strokeStyle = wingGradL;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 390, baseY - 62);
+        ctx.lineTo(cx - 190, baseY - 62);
+        ctx.stroke();
+
+        const wingGradR = ctx.createLinearGradient(cx + 180, 0, cx + 390, 0);
+        wingGradR.addColorStop(0, 'rgba(46, 230, 255, 0.65)');
+        wingGradR.addColorStop(1, 'rgba(46, 230, 255, 0)');
+        ctx.strokeStyle = wingGradR;
+        ctx.beginPath();
+        ctx.moveTo(cx + 190, baseY - 62);
+        ctx.lineTo(cx + 390, baseY - 62);
+        ctx.stroke();
+
+        // メインタイトル「HOVER ATTACK」
+        ctx.font = displayFont(72, 900);
+        // 立体ドロップシャドウ層
+        ctx.fillStyle = 'rgba(4, 12, 28, 0.92)';
+        ctx.fillText('HOVER ATTACK', cx + 4, baseY + 5);
+
+        // 強いシアンアウトライン発光
+        glow(ctx, '#2EE6FF', 'hard');
+        ctx.strokeStyle = 'rgba(46, 230, 255, 0.72)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeText('HOVER ATTACK', cx, baseY);
+
+        // メタリック縦グラデーション本体
+        const metalGrad = ctx.createLinearGradient(cx, baseY - 38, cx, baseY + 34);
+        metalGrad.addColorStop(0.0, '#FFFFFF');
+        metalGrad.addColorStop(0.35, '#DDF6FF');
+        metalGrad.addColorStop(0.52, '#6EC8F5');
+        metalGrad.addColorStop(0.68, '#CBEBFF');
+        metalGrad.addColorStop(1.0, '#4B82BA');
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = metalGrad;
+        ctx.fillText('HOVER ATTACK', cx, baseY);
+
+        // 斜めスペキュラ光沢スキャン（5秒周期でロゴ表面をキラリと走る）
+        const sweepPhase = (t * 0.28) % 1;
+        const sweepX = cx - 440 + sweepPhase * 880;
+        const sheenGrad = ctx.createLinearGradient(sweepX - 70, baseY - 40, sweepX + 70, baseY + 40);
+        sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        sheenGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)');
+        sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sheenGrad;
+        ctx.fillText('HOVER ATTACK', cx, baseY);
+
+        // 「2026」エンブレムバッジ（ロゴ直下にシャープに配置）
+        const badgeW = 166;
+        const badgeH = 38;
+        const bx = cx - badgeW / 2;
+        const by = baseY + 44;
+
+        // バッジ左右のアクセントバー
+        ctx.strokeStyle = 'rgba(255, 185, 48, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 260, by + badgeH / 2);
+        ctx.lineTo(bx - 12, by + badgeH / 2);
+        ctx.moveTo(bx + badgeW + 12, by + badgeH / 2);
+        ctx.lineTo(cx + 260, by + badgeH / 2);
+        ctx.stroke();
+
+        // カットコーナーのアンバー発光プレート
+        const badgeGrad = ctx.createLinearGradient(bx, by, bx + badgeW, by + badgeH);
+        badgeGrad.addColorStop(0, 'rgba(255, 170, 30, 0.24)');
+        badgeGrad.addColorStop(0.5, 'rgba(255, 210, 75, 0.34)');
+        badgeGrad.addColorStop(1, 'rgba(255, 145, 20, 0.22)');
+        drawFrame(ctx, bx, by, badgeW, badgeH, UI.accent, {
+            fill: badgeGrad, glow: 'mid', radius: 9, lineWidth: 1.8,
+        });
+
+        ctx.font = displayFont(26, 800);
+        glow(ctx, '#FFB930', 'mid');
+        const yearGrad = ctx.createLinearGradient(cx, by + 4, cx, by + badgeH - 4);
+        yearGrad.addColorStop(0, '#FFF8D6');
+        yearGrad.addColorStop(0.55, '#FFD34D');
+        yearGrad.addColorStop(1, '#FF961F');
+        ctx.fillStyle = yearGrad;
+        ctx.fillText('2026', cx, by + badgeH / 2 + 1);
+
+        ctx.restore();
     },
 
     /**

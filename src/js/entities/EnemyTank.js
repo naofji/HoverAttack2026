@@ -405,30 +405,45 @@ export class EnemyTank {
             ctx.translate(x, y);
         }
 
-        // --- Hull (yellow body) ---
+        // 1) ベース装甲（破片パーツ tankDebris と座標・色を一致させる）
         ctx.fillStyle = '#CCAA00';
         ctx.fillRect(1, 2, 14, 7);
-
-        // --- Hull highlight ---
         ctx.fillStyle = '#DDBB22';
         ctx.fillRect(2, 2, 12, 3);
-
-        // --- Turret (blue) ---
         ctx.fillStyle = '#2266AA';
         ctx.fillRect(8, 0, 6, 4);
-
-        // --- Gun barrel ---
         ctx.fillStyle = '#445566';
         ctx.fillRect(14, 1, 4, 2);
-
-        // --- Track/hover skirt ---
         ctx.fillStyle = '#334455';
         ctx.fillRect(0, 9, 16, 3);
 
-        // --- Hover exhaust (pulsing glow beneath) ---
-        const glowAlpha = 0.3 + 0.2 * Math.sin(this.exhaustTimer * 0.15);
-        ctx.fillStyle = `rgba(100, 200, 255, ${glowAlpha})`;
-        ctx.fillRect(2, 11, 12, 2);
+        // 2) 2020年代 HD-2D メタリックシェーディング＆センサー発光オーバーレイ
+        if (typeof ctx.createLinearGradient === 'function') {
+            const hullShade = ctx.createLinearGradient(1, 2, 1, 9);
+            hullShade.addColorStop(0, 'rgba(255, 250, 200, 0.34)');
+            hullShade.addColorStop(0.55, 'rgba(255, 220, 100, 0)');
+            hullShade.addColorStop(1, 'rgba(45, 28, 0, 0.45)');
+            ctx.fillStyle = hullShade;
+            ctx.fillRect(1, 2, 14, 7);
+        }
+        ctx.fillStyle = 'rgba(255, 252, 220, 0.55)';
+        ctx.fillRect(2, 2, 12, 1);
+        ctx.fillStyle = '#FF4D6A';
+        ctx.fillRect(12, 1, 1.5, 1.5);
+        ctx.fillStyle = 'rgba(220, 240, 255, 0.45)';
+        ctx.fillRect(14, 1, 4, 0.7);
+
+        // --- Hover exhaust (soft plasma glow beneath) ---
+        const glowAlpha = 0.42 + 0.24 * Math.sin(this.exhaustTimer * 0.15);
+        if (typeof ctx.createLinearGradient === 'function') {
+            const hGrad = ctx.createLinearGradient(0, 11, 0, 14);
+            hGrad.addColorStop(0, `rgba(140, 240, 255, ${glowAlpha})`);
+            hGrad.addColorStop(1, 'rgba(30, 160, 255, 0)');
+            ctx.fillStyle = hGrad;
+        } else {
+            ctx.fillStyle = `rgba(100, 200, 255, ${glowAlpha})`;
+        }
+        ctx.fillRect(1, 11, 14, 3);
 
         ctx.restore();
     }

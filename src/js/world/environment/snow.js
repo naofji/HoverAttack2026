@@ -19,14 +19,25 @@ function buildSheet(layer, seed) {
     const ctx = canvas.getContext('2d');
     const rng = new SeededRNG(seed);
     ctx.fillStyle = SNOW_COLOR;
-    ctx.globalAlpha = layer.alpha;
+    const canArc = typeof ctx.arc === 'function';
+    const stampFlake = (fx, fy) => {
+        // 大きい層は背後にソフトなボケ味ハローを重ね、芯は軽量な fillRect（粒テスト互換）
+        if (canArc && layer.size >= 2) {
+            ctx.globalAlpha = layer.alpha * 0.28;
+            ctx.beginPath();
+            ctx.arc(fx + layer.size / 2, fy + layer.size / 2, layer.size * 1.15, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = layer.alpha;
+        ctx.fillRect(fx, fy, layer.size, layer.size);
+    };
     for (let i = 0; i < layer.count; i++) {
         const x = Math.floor(rng.next() * SNOW_SHEET_SIZE);
         const y = Math.floor(rng.next() * SNOW_SHEET_SIZE);
-        ctx.fillRect(x, y, layer.size, layer.size);
+        stampFlake(x, y);
         // 端の継ぎ目
-        if (x + layer.size > SNOW_SHEET_SIZE) ctx.fillRect(x - SNOW_SHEET_SIZE, y, layer.size, layer.size);
-        if (y + layer.size > SNOW_SHEET_SIZE) ctx.fillRect(x, y - SNOW_SHEET_SIZE, layer.size, layer.size);
+        if (x + layer.size > SNOW_SHEET_SIZE) stampFlake(x - SNOW_SHEET_SIZE, y);
+        if (y + layer.size > SNOW_SHEET_SIZE) stampFlake(x, y - SNOW_SHEET_SIZE);
     }
     ctx.globalAlpha = 1;
     return canvas;

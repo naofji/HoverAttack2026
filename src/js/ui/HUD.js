@@ -78,9 +78,20 @@ export class HUD {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
-        // ====== Background ======
-        ctx.fillStyle = HUD_BG_COLOR;
+        // ====== Background（2020年代タクティカル・グラス帯） ======
+        if (typeof ctx.createLinearGradient === 'function') {
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, HUD_TOP_HEIGHT);
+            bgGrad.addColorStop(0, 'rgba(9, 17, 34, 0.94)');
+            bgGrad.addColorStop(0.85, 'rgba(6, 12, 24, 0.88)');
+            bgGrad.addColorStop(1, 'rgba(4, 9, 18, 0.94)');
+            ctx.fillStyle = bgGrad;
+        } else {
+            ctx.fillStyle = HUD_BG_COLOR;
+        }
         ctx.fillRect(0, 0, w, HUD_TOP_HEIGHT);
+        // 上端の繊細なグロスハイライト
+        ctx.fillStyle = 'rgba(120, 215, 255, 0.08)';
+        ctx.fillRect(0, 0, w, 1);
         ctx.font = HUD_FONT;
 
         const z = hudZones(w);
@@ -101,11 +112,21 @@ export class HUD {
         // 母艦の方向矢印はここでは描かない。ミニマップより上の面に出したいため、
         // main.js が _drawOverlays(ミニマップ)の後に drawCarrierArrow() を呼ぶ。
 
-        // Separator line
-        ctx.strokeStyle = '#444444';
+        // Separator line（シアン発光トリム）
+        if (typeof ctx.createLinearGradient === 'function') {
+            const sepGrad = ctx.createLinearGradient(0, 0, w, 0);
+            sepGrad.addColorStop(0, 'rgba(46, 230, 255, 0.12)');
+            sepGrad.addColorStop(0.25, 'rgba(46, 230, 255, 0.50)');
+            sepGrad.addColorStop(0.75, 'rgba(46, 230, 255, 0.50)');
+            sepGrad.addColorStop(1, 'rgba(46, 230, 255, 0.12)');
+            ctx.strokeStyle = sepGrad;
+        } else {
+            ctx.strokeStyle = '#2EE6FF';
+        }
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(0, HUD_TOP_HEIGHT);
-        ctx.lineTo(w, HUD_TOP_HEIGHT);
+        ctx.moveTo(0, HUD_TOP_HEIGHT - 0.5);
+        ctx.lineTo(w, HUD_TOP_HEIGHT - 0.5);
         ctx.stroke();
 
         this._drawCruiseMissileWarning(ctx, w);
@@ -135,14 +156,19 @@ export class HUD {
         // ミニマップより上の面に描くため、不透明のままだと下のミニマップを
         // 塗りつぶす。restore() で自動的に元へ戻るのでここで薄くする。
         ctx.globalAlpha = CARRIER_ARROW_ALPHA;
+        ctx.shadowColor = '#FFB930';
+        ctx.shadowBlur = 10;
         ctx.fillStyle = '#FFFF00';
         ctx.beginPath();
-        ctx.moveTo( 10,  0);   // Tip
-        ctx.lineTo( -8,  8);   // Bottom left
-        ctx.lineTo( -4,  0);   // Inner indent
-        ctx.lineTo( -8, -8);   // Top left
+        ctx.moveTo( 12,  0);   // Tip
+        ctx.lineTo( -8,  9);   // Bottom left
+        ctx.lineTo( -3,  0);   // Inner indent
+        ctx.lineTo( -8, -9);   // Top left
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1;
+        ctx.stroke();
         ctx.restore();
     }
 }
