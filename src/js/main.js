@@ -802,9 +802,9 @@ export const Game = {
             ctx.fillRect(camX, camY, this.canvas.width, this.canvas.height);
         }
 
-        // HoverAttack2026: 遠景と地形のあいだにボリューメトリック光筋と視差ダストを重ねる
+        // HoverAttack2026: 遠景と地形のあいだにボリューメトリック光筋と視差ダストを重ねる（全7ステージ別テーマ対応）
         if (this.lighting) {
-            const backdropKind = (this.map.backdrop && this.map.backdrop.backdrop) || 'cave';
+            const backdropKind = (this.map.backdrop && (this.map.backdrop.theme || this.map.backdrop.backdrop)) || 'cave';
             this.lighting.drawAtmosphere(ctx, camX, camY, this.canvas.width, this.canvas.height, backdropKind);
         }
 

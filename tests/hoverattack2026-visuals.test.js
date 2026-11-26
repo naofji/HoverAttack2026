@@ -257,7 +257,7 @@ test('HoverAttack2026: タレット・要塞バリア・電流床・格納塔・
     // ピックアップアイテム
     const kit = new RepairKit(fakeGame, 80, 80);
     const pkCtx = makeFakeCtx();
-    pkCtx.arcTo = () => {};
+    pkCtx.arcTo = () => { };
     kit.draw(pkCtx);
     assert.ok(pkCtx.calls.some((c) => c.name === 'stroke'), 'ピックアップの金属ベゼル枠が無い');
 });
@@ -408,4 +408,37 @@ test('HoverAttack2026: 自機バーナー光彩は背部ノズル位置にあり
     const hudFills = hudCtx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
     assert.ok(hudFills.includes('#FF962A'), 'HUD 武器選択バーがオレンジ系になっていない');
     assert.ok(hudFills.includes('#FFA038'), 'HUD 選択中武器ラベルがオレンジ系になっていない');
+});
+
+test('HoverAttack2026: 全7ステージで固有の洞窟背景テーマと中景大気が描き分けられる', async () => {
+    const { CaveBackdrop, resolveStageTheme } = await import('../src/js/world/CaveBackdrop.js');
+    const { STAGE_PALETTES, STAGE_ENVIRONMENTS } = await import('../src/js/utils/Constants.js');
+    const { SeededRNG } = await import('../src/js/utils/SeededRNG.js');
+
+    const themes = STAGE_ENVIRONMENTS.map((row, i) => resolveStageTheme(STAGE_PALETTES[i].fill, row.backdrop));
+    // 全7ステージが重複ゼロの固有テーマを持つこと
+    assert.equal(new Set(themes).size, STAGE_PALETTES.length, `ステージテーマが重複している: ${themes.join(',')}`);
+    assert.deepEqual(themes, ['cave_mine', 'cave_orb', 'cave_town', 'wet', 'snow', 'fog', 'machine']);
+
+    const savedDoc = globalThis.document;
+    globalThis.document = {
+        createElement: () => {
+            const ctx = makeFakeCtx();
+            return { width: 0, height: 0, getContext: () => ctx, _ctx: ctx };
+        },
+    };
+    try {
+        const lp = new LightingPass();
+        for (let i = 0; i < STAGE_PALETTES.length; i++) {
+            const bd = new CaveBackdrop(2400, 1200, STAGE_PALETTES[i].fill, new SeededRNG(11), STAGE_ENVIRONMENTS[i].backdrop);
+            assert.equal(bd.theme, themes[i]);
+            assert.ok(bd.canvas._ctx.calls.length > 30, `stage ${i + 1}: 遠景描画が不足`);
+
+            const atmCtx = makeFakeCtx();
+            lp.drawAtmosphere(atmCtx, 100, 50, 1366, 768, bd.theme, 1500);
+            assert.ok(atmCtx.calls.length > 10, `stage ${i + 1}: 中景大気描画が空`);
+        }
+    } finally {
+        globalThis.document = savedDoc;
+    }
 });

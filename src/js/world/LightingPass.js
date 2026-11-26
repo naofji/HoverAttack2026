@@ -66,13 +66,16 @@ function hash01(n) {
     return ((h ^ (h >>> 13)) >>> 0) / 0xFFFFFFFF;
 }
 
-/** 面ごとの大気ライト（中景パララックス・ゴッドレイ・浮遊ダスト）の配色 */
+/** 面ごとの大気ライト（中景パララックス・ゴッドレイ・浮遊ダスト）の配色（視認性保護のため控えめアルファ） */
 const ATMOSPHERE_PRESETS = {
-    cave:    { ray: '115, 180, 255', dust: '235, 200, 150', fog: '30, 52, 92',   pillar: 'rgba(10, 15, 28, 0.42)', rim: 'rgba(110, 180, 255, 0.16)', rayAlpha: 0.068, count: 44 },
-    wet:     { ray: '65, 232, 238',  dust: '120, 250, 255', fog: '12, 66, 88',   pillar: 'rgba(5, 22, 34, 0.44)',  rim: 'rgba(70, 240, 235, 0.20)',  rayAlpha: 0.088, count: 52 },
-    snow:    { ray: '185, 234, 255', dust: '235, 248, 255', fog: '42, 78, 122',  pillar: 'rgba(12, 26, 46, 0.36)', rim: 'rgba(195, 240, 255, 0.24)', rayAlpha: 0.082, count: 58 },
-    fog:     { ray: '190, 205, 228', dust: '255, 195, 125', fog: '58, 68, 86',   pillar: 'rgba(18, 22, 32, 0.46)', rim: 'rgba(255, 185, 105, 0.16)', rayAlpha: 0.075, count: 50 },
-    machine: { ray: '105, 185, 255', dust: '150, 220, 255', fog: '16, 36, 72',   pillar: 'rgba(8, 14, 26, 0.50)',  rim: 'rgba(72, 210, 255, 0.22)',  rayAlpha: 0.068, count: 44 },
+    cave:      { ray: '175, 145, 110', dust: '220, 185, 135', fog: '38, 22, 14',   pillar: 'rgba(14, 9, 6, 0.36)',   rim: 'rgba(195, 140, 88, 0.12)',  rayAlpha: 0.048, count: 30 },
+    cave_mine: { ray: '190, 145, 95',  dust: '225, 180, 125', fog: '42, 22, 12',   pillar: 'rgba(16, 9, 5, 0.38)',   rim: 'rgba(205, 140, 80, 0.13)',  rayAlpha: 0.050, count: 30 },
+    cave_orb:  { ray: '175, 115, 220', dust: '210, 155, 235', fog: '44, 18, 24',   pillar: 'rgba(18, 9, 14, 0.40)',  rim: 'rgba(175, 115, 235, 0.14)', rayAlpha: 0.048, count: 32 },
+    cave_town: { ray: '225, 185, 105', dust: '235, 200, 130', fog: '48, 34, 12',   pillar: 'rgba(20, 14, 6, 0.36)',  rim: 'rgba(225, 178, 92, 0.13)',  rayAlpha: 0.052, count: 30 },
+    wet:       { ray: '65, 220, 225',  dust: '115, 240, 245', fog: '10, 56, 74',   pillar: 'rgba(5, 20, 30, 0.38)',  rim: 'rgba(70, 230, 225, 0.15)',  rayAlpha: 0.060, count: 36 },
+    snow:      { ray: '175, 228, 255', dust: '230, 245, 255', fog: '36, 68, 108',  pillar: 'rgba(10, 24, 42, 0.32)', rim: 'rgba(190, 235, 255, 0.18)', rayAlpha: 0.058, count: 40 },
+    fog:       { ray: '175, 190, 212', dust: '225, 185, 130', fog: '48, 56, 72',   pillar: 'rgba(16, 20, 28, 0.40)', rim: 'rgba(225, 170, 105, 0.12)', rayAlpha: 0.052, count: 32 },
+    machine:   { ray: '95, 175, 245',  dust: '140, 210, 250', fog: '14, 30, 62',   pillar: 'rgba(8, 14, 24, 0.42)',  rim: 'rgba(68, 195, 245, 0.16)',  rayAlpha: 0.048, count: 28 },
 };
 
 export class LightingPass {
@@ -134,21 +137,21 @@ export class LightingPass {
             ctx.fill();
         }
 
-        // 2) 視差つき浮遊ダスト（2層：遠景0.42x / 中景0.76x）
+        // 2) 視差つき浮遊ダスト（2層：遠景0.42x / 中景0.76x、弾と誤認しない繊細サイズ＆控えめ透明度）
         for (let i = 0; i < preset.count; i++) {
             const layer = (i % 2 === 0) ? 0.42 : 0.76;
             const hA = hash01(i * 31 + 1);
             const hB = hash01(i * 67 + 3);
             const hC = hash01(i * 131 + 9);
-            const driftX = t * (8 + hC * 16) * (i % 3 === 0 ? -1 : 1);
-            const driftY = Math.sin(t * (0.6 + hA) + i) * 14 + t * (4 + hB * 7);
+            const driftX = t * (7 + hC * 13) * (i % 3 === 0 ? -1 : 1);
+            const driftY = Math.sin(t * (0.6 + hA) + i) * 12 + t * (3.5 + hB * 6);
 
             const sx = (((hA * width - camX * layer + driftX) % width) + width) % width;
             const sy = (((hB * height - camY * layer + driftY) % height) + height) % height;
-            const r = (layer > 0.6 ? 1.9 : 1.1) + hC * 1.3;
+            const r = (layer > 0.6 ? 1.35 : 0.85) + hC * 0.75;
             const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.2 + hB * 1.8) + i * 2.3));
 
-            ctx.fillStyle = `rgba(${preset.dust}, ${(0.14 + layer * 0.24) * twinkle})`;
+            ctx.fillStyle = `rgba(${preset.dust}, ${(0.08 + layer * 0.14) * twinkle})`;
             ctx.beginPath();
             ctx.arc(camX + sx, camY + sy, r, 0, Math.PI * 2);
             ctx.fill();
@@ -225,8 +228,49 @@ export class LightingPass {
                 ctx.lineTo(x - midW / 2, camY + height * 0.55);
                 ctx.closePath();
                 ctx.fill();
+            } else if (backdropKind === 'cave_orb') {
+                // 2面（斜面・Orb 洞窟）: 斜めに傾斜した断層岩柱シルエット
+                const skew = (i % 2 === 0 ? 1 : -1) * 48;
+                ctx.fillStyle = preset.pillar;
+                ctx.beginPath();
+                ctx.moveTo(x - colW * 0.65, camY - 20);
+                ctx.lineTo(x + colW * 0.65, camY - 20);
+                ctx.lineTo(x + colW * 0.75 + skew, camY + height + 20);
+                ctx.lineTo(x - colW * 0.75 + skew, camY + height + 20);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = preset.rim;
+                ctx.beginPath();
+                ctx.moveTo(x - colW * 0.65, camY - 20);
+                ctx.lineTo(x - colW * 0.65 + 4, camY - 20);
+                ctx.lineTo(x - colW * 0.75 + skew + 4, camY + height + 20);
+                ctx.lineTo(x - colW * 0.75 + skew, camY + height + 20);
+                ctx.closePath();
+                ctx.fill();
+            } else if (backdropKind === 'cave_town') {
+                // 3面（黄金砂岩渓谷）: 段丘状に削られた砂岩メサ岩柱
+                const stepY1 = camY + height * 0.34;
+                const stepY2 = camY + height * 0.66;
+                ctx.fillStyle = preset.pillar;
+                ctx.beginPath();
+                ctx.moveTo(x - colW * 0.55, camY - 20);
+                ctx.lineTo(x + colW * 0.55, camY - 20);
+                ctx.lineTo(x + colW * 0.55, stepY1);
+                ctx.lineTo(x + colW * 0.78, stepY1 + 14);
+                ctx.lineTo(x + colW * 0.78, stepY2);
+                ctx.lineTo(x + colW * 0.96, stepY2 + 16);
+                ctx.lineTo(x + colW * 0.96, camY + height + 20);
+                ctx.lineTo(x - colW * 0.96, camY + height + 20);
+                ctx.lineTo(x - colW * 0.96, stepY2 + 16);
+                ctx.lineTo(x - colW * 0.78, stepY2);
+                ctx.lineTo(x - colW * 0.78, stepY1 + 14);
+                ctx.lineTo(x - colW * 0.55, stepY1);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = preset.rim;
+                ctx.fillRect(x - colW * 0.55, camY - 20, 3, stepY1 - (camY - 20));
             } else {
-                // cave / wet: 巨大鍾乳石柱シルエット＋環境リム
+                // cave / cave_mine / wet: 巨大鍾乳石柱シルエット＋環境リム
                 const waist = colW * 0.52;
                 const midY = camY + height * (0.35 + h2 * 0.3);
                 ctx.fillStyle = preset.pillar;
