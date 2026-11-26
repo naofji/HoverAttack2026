@@ -119,7 +119,7 @@ export const FAR_BG_PARALLAX = 0.25;
 // 数ポイント落ちるだけ。逆に切り詰めると縁で部品がちらつく。
 export const VIEW_CULL_MARGIN = 128;
 
-export const COLOR_CROSSHAIR = 'rgba(255, 178, 42, 0.94)'; // 自機弾のオレンジに揃えつつ黄色寄りで視認性を確保
+export const COLOR_CROSSHAIR = 'rgba(255, 255, 0, 0.9)'; // 全ステージ背景に対する視認性を最優先したイエロー
 export const COLOR_HOVER_EXHAUST = '#00FFFF';
 
 // Auto-Aim Unit

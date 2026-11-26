@@ -75,9 +75,9 @@ export class Crosshair {
         const size = 12;
         const gap = 3;
 
-        // 色の優先順位: スナップ中/オートエイム有効(赤) > ロックオン(高視認性イエロー) > 通常(高視認性アンバーオレンジ)
+        // 色の優先順位: スナップ中/オートエイム有効(赤) > ロックオン(ピュアイエロー) > 通常(高視認性イエロー)
         const isSnapping = !!autoAimTarget;
-        const color = (isSnapping || autoAimActive) ? '#FF3300' : (input.crosshairLocked ? '#FFEE44' : COLOR_CROSSHAIR);
+        const color = (isSnapping || autoAimActive) ? '#FF3300' : (input.crosshairLocked ? '#FFFF00' : COLOR_CROSSHAIR);
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = (isSnapping || input.crosshairLocked) ? 2.2 : 1.5;
