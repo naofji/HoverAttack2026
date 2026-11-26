@@ -109,12 +109,19 @@ export function drawMetalPanel(ctx0, x, y, S, { fill, exp, seamLeft, heat, rng, 
     ctx.fillStyle = v < 0.35 ? 'rgba(0,0,0,0.07)' : v > 0.7 ? `rgba(255,255,255,${a(0.06 * gloss)})` : 'rgba(0,0,0,0)';
     ctx.fillRect(x, y, S, S);
 
-    // 圧延の筋（細い横線）。光る素材の質感で、岩のぎざぎざと見分ける決め手
+    // 圧延の筋（細い横線）＋2026年版 斜めメタリック光沢バンド（fillRectのみで立体金属感）
     for (let i = 0; i < 2; i++) {
         const ly = y + 3 + Math.floor(rng(10 + i) * (S - 6));
-        ctx.fillStyle = `rgba(255,255,255,${a((0.05 + rng(12 + i) * 0.05) * gloss)})`;
+        ctx.fillStyle = `rgba(255,255,255,${a((0.06 + rng(12 + i) * 0.06) * gloss)})`;
         ctx.fillRect(x + 1, ly, S - 2, 1);
     }
+    // 斜め反射の微細階段ハイライト（焼けると艶と一緒に落ちる）
+    ctx.fillStyle = `rgba(205,235,255,${a(0.10 * gloss)})`;
+    ctx.fillRect(x + 2, y + 3, 4, 2);
+    ctx.fillRect(x + 5, y + 5, 4, 2);
+    ctx.fillRect(x + 8, y + 7, 4, 2);
+    ctx.fillStyle = 'rgba(0,8,20,0.14)';
+    ctx.fillRect(x + 2, y + S - 5, S - 4, 2);
 
     // 継ぎ目（板と板の溝）。暗い線とその隣の明るい線で、凹んだ溝に見せる
     if (!exp.t) {
@@ -173,16 +180,23 @@ export function drawArmorPanel(ctx0, x, y, S, { fill, exp, damage, rng, shape })
     ctx.fillStyle = v < 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.04)';
     ctx.fillRect(x, y, S, S);
 
-    // 中央の凹み（板の面）。縁の1px は明暗で段差に見せる
+    // 中央の凹み（板の面）。縁の段差＋2026年版 鋳造テクスチャ粒
     const I = 3;
-    ctx.fillStyle = 'rgba(0,0,0,0.20)';
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.fillRect(x + I, y + I, S - 2 * I, S - 2 * I);
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.fillRect(x + I, y + I, S - 2 * I, 1);
     ctx.fillRect(x + I, y + I, 1, S - 2 * I);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(x + I + 1, y + I + 1, S - 2 * I - 2, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(x + I, y + S - I - 1, S - 2 * I, 1);
     ctx.fillRect(x + S - I - 1, y + I, 1, S - 2 * I);
+    // 鋳造装甲の微細な表面グレイン
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(x + 5 + Math.floor(rng(20) * 5), y + 5 + Math.floor(rng(21) * 5), 2, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(x + 5 + Math.floor(rng(22) * 5), y + 6 + Math.floor(rng(23) * 4), 2, 1);
 
     // 四隅のボルト
     for (const [bx, by] of [[x + 1, y + 1], [x + S - 3, y + 1], [x + 1, y + S - 3], [x + S - 3, y + S - 3]]) {

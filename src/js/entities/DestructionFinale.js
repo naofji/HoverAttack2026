@@ -142,10 +142,17 @@ export class ShockwaveRing extends TimedFx {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 1 - p;
-        ctx.strokeStyle = '#CCE6FF';
-        ctx.lineWidth = Math.max(1, FINALE_RING_WIDTH * (1 - p));
+        // 2026年版 2重シネマティック衝撃波リング（外輪シアン＋内輪白熱コア）
+        ctx.strokeStyle = '#6CE6FF';
+        ctx.lineWidth = Math.max(1.2, FINALE_RING_WIDTH * 1.4 * (1 - p));
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = Math.max(0.8, FINALE_RING_WIDTH * 0.55 * (1 - p));
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius * 0.94, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
     }

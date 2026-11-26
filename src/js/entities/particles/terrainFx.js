@@ -10,9 +10,10 @@ import {
     HOVER_SNOW_MIST_LIFETIME, SNOWTREE_FLURRY_DRAG, SNOWTREE_FLURRY_GRAVITY, SNOWTREE_FLURRY_SWAY,
     SNOWTREE_FLURRY_SWAY_FREQ, HOVER_WATER_MIST_COLOR, HOVER_WATER_MIST_LIFETIME,
 } from '../../utils/Constants.js';
+import { getSmokeSprite } from './weaponFx.js';
 
 // --------------------------------------------
-// SplashParticle - 水面のしぶき。上へ跳ねて重力で落ちる。fillRect 1回
+// SplashParticle - 2026年版 水面のしぶき（飛沫の伸び尾＋透光雫）
 // --------------------------------------------
 export class SplashParticle {
     constructor(x, y, vx, vy) {
@@ -22,26 +23,33 @@ export class SplashParticle {
     }
     update() {
         if (!this.alive) return;
-        this.vy += 0.18;           // 粒は軽いので重力は本体より弱め
+        this.vy += 0.18;
         this.x += this.vx;
         this.y += this.vy;
         if (--this.lifetime <= 0) this.alive = false;
     }
     draw(ctx) {
         if (!this.alive) return;
-        ctx.globalAlpha = Math.max(0.15, this.lifetime / SPLASH_LIFETIME);
-        ctx.fillStyle = '#BFE3FF';
+        const a = Math.max(0.15, this.lifetime / SPLASH_LIFETIME);
+        ctx.globalAlpha = a;
+        if (typeof ctx.beginPath === 'function' && typeof ctx.stroke === 'function') {
+            ctx.strokeStyle = '#9CE4FF';
+            ctx.lineWidth = 1.4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x - this.vx * 1.4, this.y - this.vy * 1.4);
+            ctx.stroke();
+        }
+        ctx.fillStyle = '#E8F8FF';
         ctx.fillRect(Math.round(this.x) - 1, Math.round(this.y) - 1, 2, 2);
         ctx.globalAlpha = 1.0;
     }
 }
 
 // --------------------------------------------
-// Snow Kick - 足元から舞い上がる雪
+// Snow Kick - 2026年版 足元から舞い上がる結晶粉雪
 // --------------------------------------------
-//
-// SplashParticle と同じ形（fillRect 1回、save/restore なし）。違うのは色と
-// 重力だけで、雪は水しぶきより軽く落ちるので 0.18 ではなく 0.12 にしてある。
 export class SnowKickParticle {
     constructor(x, y, vx, vy) {
         this.x = x; this.y = y; this.vx = vx; this.vy = vy;
@@ -59,23 +67,20 @@ export class SnowKickParticle {
         if (!this.alive) return;
         ctx.globalAlpha = Math.max(0.15, this.lifetime / SNOW_KICK_LIFETIME);
         ctx.fillStyle = SNOW_KICK_COLOR;
-        ctx.fillRect(Math.round(this.x) - 1, Math.round(this.y) - 1, 2, 2);
+        if (typeof ctx.arc === 'function') {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 1.35, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillRect(Math.round(this.x) - 1, Math.round(this.y) - 1, 2, 2);
+        }
         ctx.globalAlpha = 1.0;
     }
 }
 
 // --------------------------------------------
-// Snow Mist - ホバー中に地表で舞う粉雪
+// Snow Mist - 2026年版 ホバー中に地表で舞うふんわり粉雪ミスト
 // --------------------------------------------
-//
-// SnowKickParticle は「蹴る」ので重力 0.12 で素早く落ちるが、こちらは接地せず
-// 漂うだけなので重力を 1/6 (0.02) に弱め、寿命も伸ばしてふわっと漂わせる。
-// 見分けやすいよう、alpha の上限は SnowKick(1.0) よりわずかに低く抑える程度に留める
-// （実機の指摘: 巻き上げの勢いが伝わるくらい、はっきり見えてよい）。
-//
-// 地面とは CasingParticle と同じ考え方であたる（game.map.isSolidAtPixel）が、
-// 跳ね返らずそのまま地面に吸収されて消える（実機の指摘: 粉雪が跳ねるのは不自然）。
-// game.map が無ければ（テストの簡易呼び出しなど）衝突を見ずに素通りする。
 export class SnowMistParticle {
     constructor(game, x, y, vx, vy) {
         this.game = game;
@@ -99,9 +104,16 @@ export class SnowMistParticle {
     }
     draw(ctx) {
         if (!this.alive) return;
-        ctx.globalAlpha = Math.max(0.1, (this.lifetime / HOVER_SNOW_MIST_LIFETIME) * 0.9);
-        ctx.fillStyle = HOVER_SNOW_MIST_COLOR;
-        ctx.fillRect(Math.round(this.x) - 1, Math.round(this.y) - 1, 2, 2);
+        const ratio = this.lifetime / HOVER_SNOW_MIST_LIFETIME;
+        const sprite = getSmokeSprite('white');
+        ctx.globalAlpha = Math.max(0.1, ratio * 0.9);
+        if (sprite && typeof ctx.drawImage === 'function') {
+            const d = 3.2 + (1 - ratio) * 4.5;
+            ctx.drawImage(sprite, this.x - d / 2, this.y - d / 2, d, d);
+        } else {
+            ctx.fillStyle = HOVER_SNOW_MIST_COLOR;
+            ctx.fillRect(Math.round(this.x) - 1, Math.round(this.y) - 1, 2, 2);
+        }
         ctx.globalAlpha = 1.0;
     }
 }
@@ -192,10 +204,17 @@ export class WaterMistParticle {
     }
     draw(ctx) {
         if (!this.alive) return;
-        ctx.globalAlpha = Math.max(0.1, (this.lifetime / HOVER_WATER_MIST_LIFETIME) * 0.9);
-        ctx.fillStyle = HOVER_WATER_MIST_COLOR;
-        const half = Math.floor(this.size / 2);
-        ctx.fillRect(Math.round(this.x) - half, Math.round(this.y) - half, this.size, this.size);
+        const ratio = this.lifetime / HOVER_WATER_MIST_LIFETIME;
+        const sprite = getSmokeSprite('white');
+        ctx.globalAlpha = Math.max(0.1, ratio * 0.80);
+        if (sprite && typeof ctx.drawImage === 'function') {
+            const d = (this.size + 1.8) + (1 - ratio) * 4.2;
+            ctx.drawImage(sprite, this.x - d / 2, this.y - d / 2, d, d);
+        } else {
+            ctx.fillStyle = HOVER_WATER_MIST_COLOR;
+            const half = Math.floor(this.size / 2);
+            ctx.fillRect(Math.round(this.x) - half, Math.round(this.y) - half, this.size, this.size);
+        }
         ctx.globalAlpha = 1.0;
     }
 }

@@ -12,6 +12,7 @@ import {
     CARRIER_DEATH_EXPLOSION_SPREAD,
 } from '../../utils/Constants.js';
 import { lerpColor } from '../../utils/color.js';
+import { getSmokeSprite } from './weaponFx.js';
 
 /**
  * 本物のパーツ破片を撒く6機体（Player / Carrier / Drone / Tank / Turret / Attacker）が
@@ -83,16 +84,39 @@ export class Particle {
             : this.color;
 
         ctx.globalAlpha = alpha;
-        // 2020年代スパーク表現: 高速な火花は速度方向へ光の筋を引き、先端コアは fillRect で描く
-        // （tests/reflect-beam-collision.test.js の色検証・trail-particle-draw.test.js の軽量契約を両立）
+
+        // 2026年版 爆煙粒子（灰色デブリ煙はソフトスモークパフで立体膨張させる）
+        if (col === '#888888' && !this.fadeTo) {
+            const smoke = getSmokeSprite('dark');
+            const dia = (this.size * 2.4) * (1.0 + (1 - alpha) * 1.4);
+            if (smoke && typeof ctx.drawImage === 'function') {
+                ctx.globalAlpha = alpha * 0.72;
+                ctx.drawImage(smoke, this.x - dia / 2, this.y - dia / 2, dia, dia);
+                ctx.globalAlpha = 1.0;
+                return;
+            }
+        }
+
+        // 2026年版 火花表現: 高速な粒は長い2重発光ストリーク尾＋白熱コア＋色芯を描画
+        // （tests/reflect-beam-collision.test.js の末尾 fillStyle 色検証・trail-particle-draw.test.js の低速1呼出契約を両立）
         const speedSq = this.vx * this.vx + this.vy * this.vy;
-        if (speedSq > 2.2) {
+        if (speedSq > 1.8) {
+            const tailX = this.x - this.vx * 2.5;
+            const tailY = this.y - this.vy * 2.5;
             ctx.strokeStyle = col;
-            ctx.lineWidth = Math.max(1, s * 0.58);
+            ctx.lineWidth = Math.max(1.2, s * 0.85);
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(this.x, this.y);
-            ctx.lineTo(this.x - this.vx * 1.9, this.y - this.vy * 1.9);
+            ctx.lineTo(tailX, tailY);
+            ctx.stroke();
+
+            // 高温中心の白熱筋
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(0.7, s * 0.36);
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x - this.vx * 1.25, this.y - this.vy * 1.25);
             ctx.stroke();
         }
         ctx.fillStyle = col;
@@ -102,15 +126,24 @@ export class Particle {
 }
 
 // --------------------------------------------
-// Flash Particle - Quick bright circle for explosions
+// Flash Particle - 2026年版 多層ファイアーボール＋衝撃波＋重厚爆煙雲
 // --------------------------------------------
+const SMOKE_LOBES = [
+    { ang: 0.2, dist: 0.48, scale: 0.85 },
+    { ang: 1.5, dist: 0.56, scale: 0.72 },
+    { ang: 2.7, dist: 0.44, scale: 0.90 },
+    { ang: 4.0, dist: 0.54, scale: 0.78 },
+    { ang: 5.2, dist: 0.46, scale: 0.82 },
+];
+
 export class FlashParticle {
-    constructor(x, y, maxSize, lifetime = 15) {
+    constructor(x, y, maxSize, lifetime = 20) {
         this.x = x;
         this.y = y;
         this.maxSize = maxSize;
         this.maxLifetime = lifetime;
         this.lifetime = lifetime;
+        this.seed = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % (Math.PI * 2);
         this.alive = true;
     }
 
@@ -127,32 +160,76 @@ export class FlashParticle {
 
         const progress = 1.0 - (this.lifetime / this.maxLifetime);
         const alpha = Math.max(0, 1.0 - progress);
-        const size = this.maxSize * (0.2 + 0.8 * Math.sin(progress * Math.PI));
+        const size = this.maxSize * (0.28 + 0.82 * Math.sin(Math.min(1, progress * 1.15) * Math.PI * 0.5));
 
         ctx.save();
+
+        // 1) 重厚な爆煙クラウド（中盤〜終盤に外縁から立ち上る暗煙）
+        const smokeAlpha = Math.sin(progress * Math.PI) * 0.62;
+        const darkSmoke = getSmokeSprite('dark');
+        if (darkSmoke && typeof ctx.drawImage === 'function' && smokeAlpha > 0.04) {
+            ctx.globalAlpha = smokeAlpha;
+            for (const lobe of SMOKE_LOBES) {
+                const a = lobe.ang + this.seed;
+                const d = this.maxSize * lobe.dist * (0.35 + progress * 0.95);
+                const dia = this.maxSize * lobe.scale * (0.7 + progress * 0.9);
+                const lx = this.x + Math.cos(a) * d;
+                const ly = this.y + Math.sin(a) * d - progress * 5;
+                ctx.drawImage(darkSmoke, lx - dia / 2, ly - dia / 2, dia, dia);
+            }
+        }
+
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha * 0.88;
 
-        // 1) 高温コア＋炎ハロー
-        const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, size * 1.15);
-        grad.addColorStop(0, '#FFFFFF');
-        grad.addColorStop(0.28, '#FFF0A0');
-        grad.addColorStop(0.62, 'rgba(255, 130, 30, 0.55)');
-        grad.addColorStop(1, 'rgba(255, 60, 0, 0)');
+        // 2) 灼熱ファイアーボール（白熱コア → 黄金 → 灼熱橙 → 深紅）
+        const fireAlpha = Math.max(0, 1.0 - progress * 1.12);
+        if (fireAlpha > 0.02) {
+            ctx.globalAlpha = fireAlpha * 0.94;
+            const r = Math.max(1, size * 1.22);
+            const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
+            grad.addColorStop(0.0, '#FFFFFF');
+            grad.addColorStop(0.22, '#FFF5B8');
+            grad.addColorStop(0.50, 'rgba(255, 145, 32, 0.78)');
+            grad.addColorStop(0.78, 'rgba(220, 48, 12, 0.34)');
+            grad.addColorStop(1.0, 'rgba(180, 20, 0, 0)');
 
-        ctx.fillStyle = grad;
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 3) 爆発直後の鋭い十字レンズフレア（序盤35%のみ）
+        if (progress < 0.38) {
+            const fAlpha = (1 - progress / 0.38) * 0.85;
+            const len = this.maxSize * (1.2 + progress * 1.8);
+            ctx.globalAlpha = fAlpha;
+            ctx.strokeStyle = '#FFF4CC';
+            ctx.lineWidth = Math.max(1, (1 - progress / 0.38) * 2.4);
+            ctx.beginPath();
+            ctx.moveTo(this.x - len, this.y); ctx.lineTo(this.x + len, this.y);
+            ctx.moveTo(this.x, this.y - len * 0.72); ctx.lineTo(this.x, this.y + len * 0.72);
+            ctx.stroke();
+        }
+
+        // 4) 2重衝撃波リング（外側の高速エアリング＋内側の熱波リング）
+        const outerR = this.maxSize * (0.35 + progress * 1.55);
+        ctx.globalAlpha = alpha * 0.58;
+        ctx.strokeStyle = '#FFD480';
+        ctx.lineWidth = Math.max(0.8, (1 - progress) * 2.8);
         ctx.beginPath();
-        ctx.arc(this.x, this.y, size * 1.15, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 2) 広がるシネマティック衝撃波リング
-        const ringR = this.maxSize * (0.35 + progress * 1.35);
-        ctx.globalAlpha = alpha * 0.55;
-        ctx.strokeStyle = '#FFD27A';
-        ctx.lineWidth = Math.max(0.8, (1 - progress) * 2.6);
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, ringR, 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, outerR, 0, Math.PI * 2);
         ctx.stroke();
+
+        if (progress < 0.75) {
+            const innerR = this.maxSize * (0.2 + progress * 1.05);
+            ctx.globalAlpha = (1 - progress / 0.75) * 0.45;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = Math.max(0.6, (1 - progress) * 1.6);
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, innerR, 0, Math.PI * 2);
+            ctx.stroke();
+        }
 
         ctx.restore();
     }

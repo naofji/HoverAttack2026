@@ -22,11 +22,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { digestDrawing } from '../tools/record-terrain-baseline.mjs';
 
-// **HoverAttack2026（2026-11-26）**: 地形の岩肌に HD-2D 立体ライティング勾配・エネルギー亀裂・
-// ブラシ仕上げ装甲板を追加したため、2026年版の新描画を基準線として記録し直した。
+// **HoverAttack2026（2026-11-26）**: 地形の岩肌に HD-2D 立体ライティング勾配・地層バンド・
+// 鉱物グレイン・硬い岩の鉱脈・エネルギー亀裂・ブラシ仕上げ装甲板を追加したため、
+// 2026年版の新描画を基準線として記録し直した。
 const BASELINE = {
-  cache: '8a8dc1e646704dad2bbaf40d4c386b4dee48ce9325c6bfa259fd9ccb9cd69a17',
-  damaged: '98cc00d4cac64963e3dcff18792dd5ce13978f0a2ce5a1022c43bb36b8db5fe3',
+  cache: '25bd8aa11587965eaf6b5c0c95ee5181a85c37e3b7c75d7dae76534bacc53bdb',
+  damaged: '2ff348c036bd4f23429b29b5cb3acf5b66fec3e3c75b800eda7130af9e9b00f0',
 };
 
 test('5面以外の面では、地形のキャッシュに焼く絵も、壊した後の焼き直しも段5の前と同じ', async () => {

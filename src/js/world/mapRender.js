@@ -212,11 +212,42 @@ export const MapRender = {
 
         // 左上からのキーライトと右下へのアンビエントオクルージョン（タイルキャッシュに焼き込み）
         const shadeGrad = ctx.createLinearGradient(x, y, x + S, y + S);
-        shadeGrad.addColorStop(0.0, 'rgba(210, 238, 255, 0.14)');
+        shadeGrad.addColorStop(0.0, 'rgba(215, 240, 255, 0.16)');
         shadeGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.0)');
-        shadeGrad.addColorStop(1.0, 'rgba(4, 10, 22, 0.28)');
+        shadeGrad.addColorStop(1.0, 'rgba(4, 10, 22, 0.32)');
         ctx.fillStyle = shadeGrad;
         ctx.fillRect(x, y, S, S);
+
+        // 2026年版 天然地層バンド＆鉱物グレインテクスチャ（水平に繋がる岩層の重厚感）
+        const strataY1 = y + 3 + Math.floor(rng(81) * 4);
+        const strataY2 = y + 10 + Math.floor(rng(82) * 3);
+        ctx.fillStyle = 'rgba(0, 6, 16, 0.14)';
+        ctx.fillRect(x, strataY1, S, 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+        ctx.fillRect(x, strataY1 + 2, S, 1);
+        ctx.fillStyle = 'rgba(0, 4, 12, 0.11)';
+        ctx.fillRect(x, strataY2, S, 1.5);
+
+        // 鉱物グレイン粒（微細な石目の凹凸）
+        for (let g = 0; g < 3; g++) {
+            const gx = x + 1 + Math.floor(rng(84 + g * 2) * (S - 3));
+            const gy = y + 1 + Math.floor(rng(85 + g * 2) * (S - 3));
+            ctx.fillStyle = g === 0 ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.18)';
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
+
+        // 硬い岩（BLOCK_HARD）専用: 玄武岩フレーム＋金属鉱脈ディテールで通常岩と明確に差別化
+        if (block === BLOCK_HARD) {
+            ctx.fillStyle = 'rgba(18, 28, 42, 0.22)';
+            ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
+            ctx.strokeStyle = 'rgba(190, 225, 255, 0.24)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x + 2, y + 3 + rng(88) * 4);
+            ctx.lineTo(x + S * 0.5, y + 7 + rng(89) * 3);
+            ctx.lineTo(x + S - 2, y + 4 + rng(87) * 5);
+            ctx.stroke();
+        }
 
         // 3. 凹角の影ノッチ（隣ブロックとの接合部に小さな暗い三角）
         const NOTCH = 4;
@@ -254,17 +285,31 @@ export const MapRender = {
                 // 帯は上面の輪郭（上の2角の切り口と上辺）に沿わせる。坂には水平な上面が無く、
                 // 面取りの角では水平の帯だけだと雪が切り口で途切れて見える。
                 // 線幅を倍にして clip の内側に残る半分だけを積雪の厚みとして使う
+                // 2026年版 立体積雪キャップ: まず氷影を下端に敷き、その上に純白の雪帽子と上端リムを重ねる
+                const traceSnowTop = () => {
+                    ctx.beginPath();
+                    if (tri) {
+                        tri.top.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(x + px, y + py) : ctx.lineTo(x + px, y + py)));
+                    } else {
+                        ctx.moveTo(x, y + cTL);
+                        ctx.lineTo(x + cTL, y);
+                        ctx.lineTo(x + S - cTR, y);
+                        ctx.lineTo(x + S, y + cTR);
+                    }
+                };
+                ctx.strokeStyle = 'rgba(100, 168, 225, 0.65)';
+                ctx.lineWidth = SNOW_CAP_THICKNESS * 2 + 2.2;
+                traceSnowTop();
+                ctx.stroke();
+
                 ctx.strokeStyle = SNOW_CAP_COLOR;
                 ctx.lineWidth = SNOW_CAP_THICKNESS * 2;
-                ctx.beginPath();
-                if (tri) {
-                    tri.top.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(x + px, y + py) : ctx.lineTo(x + px, y + py)));
-                } else {
-                    ctx.moveTo(x, y + cTL);
-                    ctx.lineTo(x + cTL, y);
-                    ctx.lineTo(x + S - cTR, y);
-                    ctx.lineTo(x + S, y + cTR);
-                }
+                traceSnowTop();
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.lineWidth = 1.6;
+                traceSnowTop();
                 ctx.stroke();
             }
         }

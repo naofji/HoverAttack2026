@@ -131,17 +131,27 @@ export class Grenade {
         ctx.translate(this.x, this.y);
         ctx.rotate(this.rotation);
 
-        // Body
-        ctx.fillStyle = '#336633';
-        ctx.fillRect(-3, -3, 6, 6);
-
-        // Highlight
-        ctx.fillStyle = '#55AA55';
-        ctx.fillRect(-2, -2, 3, 3);
-
-        // Pin
-        ctx.fillStyle = '#CCCCCC';
-        ctx.fillRect(2, -4, 1, 2);
+        // 2026年版 タクティカル・フラググレネード（立体本体＋警戒帯＋点滅信管LED）
+        const bodyColor = this.isPlayerOwned ? '#556B45' : '#8A3028';
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.arc(0, 0.4, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.arc(-1.1, -0.8, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFCC33';
+        ctx.fillRect(-3.0, 0.1, 6.0, 1.0);
+        // 信管キャップ＆安全レバー＆点滅LED
+        ctx.fillStyle = '#2B3238';
+        ctx.fillRect(-1.5, -4.4, 3.0, 1.8);
+        ctx.fillStyle = '#D0DCE6';
+        ctx.fillRect(1.5, -4.0, 1.2, 2.4);
+        if (Math.floor(this.fuseTimer / 4) % 2 === 0) {
+            ctx.fillStyle = '#FF3344';
+            ctx.fillRect(-0.7, -4.2, 1.4, 1.4);
+        }
 
         ctx.restore();
     }

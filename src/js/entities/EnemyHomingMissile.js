@@ -179,21 +179,60 @@ export class EnemyHomingMissile {
         ctx.translate(this.x, this.y);
         ctx.rotate(this.angle + this.driftAngle);
 
-        // Draw Missile Body (Yellow/Orange base)
-        ctx.fillStyle = '#FFAA00';
-        ctx.fillRect(-5, -2, 10, 4);
-        
-        // Draw Fins (Darker orange)
-        ctx.fillStyle = '#CC5500';
-        ctx.fillRect(-5, -4, 3, 8);
-
-        // Draw Tip (Red)
-        ctx.fillStyle = '#FF0000';
+        // 2026年版 誘導ホーミングミサイル（ロケット噴射コーン＋立体胴体＋後退翼＋発光シーカー）
+        if (typeof ctx.createLinearGradient === 'function') {
+            const flame = ctx.createLinearGradient(-15, 0, -5, 0);
+            flame.addColorStop(0, 'rgba(255, 60, 10, 0)');
+            flame.addColorStop(0.5, 'rgba(255, 150, 35, 0.85)');
+            flame.addColorStop(1, '#FFF8D8');
+            ctx.fillStyle = flame;
+        } else {
+            ctx.fillStyle = '#FF8822';
+        }
         ctx.beginPath();
-        ctx.moveTo(5, -2);
-        ctx.lineTo(8, 0);
-        ctx.lineTo(5, 2);
+        ctx.moveTo(-5, -2.0);
+        ctx.lineTo(-15, 0);
+        ctx.lineTo(-5, 2.0);
+        ctx.closePath();
         ctx.fill();
+
+        // 後退安定翼
+        ctx.fillStyle = '#B84210';
+        ctx.beginPath();
+        ctx.moveTo(-5.5, -2); ctx.lineTo(-2, -2);
+        ctx.lineTo(-4.5, -4.8); ctx.lineTo(-6.2, -4.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-5.5, 2); ctx.lineTo(-2, 2);
+        ctx.lineTo(-4.5, 4.8); ctx.lineTo(-6.2, 4.8);
+        ctx.closePath();
+        ctx.fill();
+
+        // ミサイル胴体（立体金属勾配）
+        if (typeof ctx.createLinearGradient === 'function') {
+            const bg = ctx.createLinearGradient(0, -2.2, 0, 2.2);
+            bg.addColorStop(0, '#FFE488');
+            bg.addColorStop(0.5, '#EE9214');
+            bg.addColorStop(1, '#7A3808');
+            ctx.fillStyle = bg;
+        } else {
+            ctx.fillStyle = '#FFAA00';
+        }
+        ctx.fillRect(-5, -2.1, 10, 4.2);
+        ctx.fillStyle = '#2B2420';
+        ctx.fillRect(1.5, -2.1, 1.4, 4.2);
+
+        // 赤いシーカー弾頭＋光学レンズ点
+        ctx.fillStyle = '#FF2233';
+        ctx.beginPath();
+        ctx.moveTo(5, -2.1);
+        ctx.lineTo(8.8, 0);
+        ctx.lineTo(5, 2.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(6.0, -0.5, 1.3, 0.9);
 
         ctx.restore();
     }

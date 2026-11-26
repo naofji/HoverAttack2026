@@ -76,10 +76,10 @@ const SPIKE_LENGTH_RANGE = 96;
 
 /** 環境ごとのアクセント発光色（微弱アルファで重ねるため前景と競合しない） */
 const AMBIENT_ACCENTS = {
-    cave:    { top: '#14223B', bottom: '#26140C', glow: '#4AA8FF', crystal: '#E69A52' },
-    wet:     { top: '#051E32', bottom: '#03121E', glow: '#2AE8D8', crystal: '#36C8FF' },
-    snow:    { top: '#0B1E38', bottom: '#112A48', glow: '#78E4FF', crystal: '#C4F0FF' },
-    fog:     { top: '#181E2A', bottom: '#232834', glow: '#C8D6EA', crystal: '#FFAE4C' },
+    cave: { top: '#14223B', bottom: '#26140C', glow: '#4AA8FF', crystal: '#E69A52' },
+    wet: { top: '#051E32', bottom: '#03121E', glow: '#2AE8D8', crystal: '#36C8FF' },
+    snow: { top: '#0B1E38', bottom: '#112A48', glow: '#78E4FF', crystal: '#C4F0FF' },
+    fog: { top: '#181E2A', bottom: '#232834', glow: '#C8D6EA', crystal: '#FFAE4C' },
     machine: { top: '#091022', bottom: '#12182B', glow: '#38B6FF', crystal: '#FF9838' },
 };
 
@@ -146,8 +146,13 @@ export class CaveBackdrop {
         if (this.backdrop === 'fog') this._drawFogIndustry(ctx, rng, W, H, accent);
         if (this.backdrop === 'machine') this._drawMachineMegastructure(ctx, rng, W, H, accent);
 
-        // 5) 多層岩バンド（立体グラデーション＆リムライト＆鍾乳石/氷柱）
+        // 5) 多層岩バンド（奥の遠層シルエット → 手前の立体地層＆リムライト＆鍾乳石/氷柱）
         const bandCount = Math.max(1, Math.round(H / BAND_SPACING));
+        const farRock = lerpColor(voidColor, rockDark, 0.52);
+        for (let b = 0; b < bandCount; b++) {
+            const farY = ((b + 0.18) / bandCount) * H;
+            this._drawFarRockRidge(ctx, rng, farY, farRock, accent);
+        }
         for (let b = 0; b < bandCount; b++) {
             const centerY = ((b + 0.5) / bandCount) * H;
             this._drawRockBand(ctx, rng, centerY, rockDark, rockLight, this.backdrop, accent);
@@ -239,8 +244,36 @@ export class CaveBackdrop {
         }
     }
 
+    /** 最奥の霞んだ遠層岩稜（近層岩バンドの背後に重ねて立体奥行きを増す） */
+    _drawFarRockRidge(ctx, rng, centerY, farRock, accent) {
+        const segW = SEGMENT_WIDTH * 1.5;
+        const segCount = Math.ceil(this.width / segW) + 1;
+        const thickness = 56 + rng.next() * 54;
+        const top = [];
+        const bottom = [];
+        for (let i = 0; i < segCount; i++) {
+            top.push(centerY - thickness * 0.5 + (rng.next() - 0.5) * 44);
+            bottom.push(centerY + thickness * 0.5 + (rng.next() - 0.5) * 30);
+        }
+        ctx.fillStyle = farRock;
+        ctx.beginPath();
+        ctx.moveTo(0, top[0]);
+        for (let i = 1; i < segCount; i++) ctx.lineTo(i * segW, top[i]);
+        for (let i = segCount - 1; i >= 0; i--) ctx.lineTo(i * segW, bottom[i]);
+        ctx.closePath();
+        ctx.fill();
+
+        // 遠層の薄い大気リムエッジ
+        ctx.strokeStyle = withAlpha(accent.glow, 0.08);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, top[0]);
+        for (let i = 1; i < segCount; i++) ctx.lineTo(i * segW, top[i]);
+        ctx.stroke();
+    }
+
     /**
-     * 岩の層を1枚描く。立体グラデーション・地層リッジ・上端リムハイライト・鍾乳石/氷柱。
+     * 岩の層を1枚描く。立体グラデーション・地層ストライプ・亀裂・上端リムハイライト・鍾乳石/氷柱。
      */
     _drawRockBand(ctx, rng, centerY, rockDark, rockLight, style = 'cave', accent = AMBIENT_ACCENTS.cave) {
         const isSnow = style === 'snow';
@@ -316,6 +349,32 @@ export class CaveBackdrop {
         ctx.moveTo(0, top[0] + 1);
         for (let i = 1; i < segCount; i++) ctx.lineTo(i * SEGMENT_WIDTH, top[i] + 1);
         ctx.stroke();
+
+        // 岩層内部の水平地層ストライプ＆斜め岩盤クラック（単調さを解消）
+        ctx.strokeStyle = 'rgba(0, 4, 12, 0.26)';
+        ctx.lineWidth = 2;
+        for (let s = 1; s <= 2; s++) {
+            const ratio = s / 3;
+            ctx.beginPath();
+            for (let i = 0; i < segCount; i++) {
+                const sy = top[i] + (bottom[i] - top[i]) * ratio;
+                if (i === 0) ctx.moveTo(0, sy);
+                else ctx.lineTo(i * SEGMENT_WIDTH, sy);
+            }
+            ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i < segCount - 1; i += 2) {
+            const cx = i * SEGMENT_WIDTH + (rng.next() - 0.5) * 40;
+            const y0 = top[i] + 16;
+            const y1 = bottom[i] - 8;
+            ctx.beginPath();
+            ctx.moveTo(cx, y0);
+            ctx.lineTo(cx + (rng.next() - 0.5) * 28, (y0 + y1) * 0.5);
+            ctx.lineTo(cx + (rng.next() - 0.5) * 22, y1);
+            ctx.stroke();
+        }
 
         // 氷柱の透光ハイライト（snow 面のみ）
         if (isSnow) {

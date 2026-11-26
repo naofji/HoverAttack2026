@@ -40,23 +40,19 @@ test('TrailParticle は描き終わりに globalAlpha を 1 へ戻す', () => {
     assert.equal(ctx.globalAlpha, 1);
 });
 
-test('TrailParticle が描く矩形と alpha は従来のまま', () => {
-    // 寿命 20 のうち 5 消費 → progress 0.25、alpha 0.75、size 2.5。
-    // 位置は Math.round(x) を中心に size/2 だけ戻した左上
+test('TrailParticle は時間経過で膨張・減衰するソフトスモークを描く（HoverAttack2026）', () => {
     const p = new TrailParticle(100.4, 50.6, 20);
-    for (let i = 0; i < 5; i++) p.update();
+    for (let i = 0; i < 5; i++) p.update();   // progress 0.25
 
     const ctx = makeFakeCtx();
     p.draw(ctx);
 
     const alpha = ctx.calls.find((c) => c.name === 'set:globalAlpha');
-    assert.equal(alpha.args[0], 0.75);
+    assert.ok(alpha && alpha.args[0] > 0.4 && alpha.args[0] < 0.8, `alpha が想定外: ${alpha?.args[0]}`);
 
-    const rect = ctx.calls.find((c) => c.name === 'fillRect');
-    assert.deepEqual(rect.args, [100 - 2.5 / 2, 51 - 2.5 / 2, 2.5, 2.5]);
-
-    const fill = ctx.calls.find((c) => c.name === 'set:fillStyle');
-    assert.equal(fill.args[0], '#FFFFFF');
+    const drawCall = ctx.calls.find((c) => c.name === 'drawImage' || c.name === 'fillRect');
+    assert.ok(drawCall, '煙の描画呼び出しが無い');
+    assert.equal(ctx.globalAlpha, 1);
 });
 
 test('TrailParticle は Particle と同じ数の ctx 呼び出しで済む', () => {

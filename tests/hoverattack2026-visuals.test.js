@@ -144,3 +144,48 @@ test('HoverAttack2026: 全敵ロボ・母艦・基地が 2026 年版多面体造
         assert.ok(fills >= 1, `${e.constructor.name}: 多面体またはグラデ塗りが出力されていない`);
     }
 });
+
+test('HoverAttack2026: 地雷・爆発・火花・誘導弾・巡航ミサイル・グレネード・水しぶきが2026年表現で描画される', async () => {
+    const { Landmine } = await import('../src/js/entities/Landmine.js');
+    const { FlashParticle, Particle } = await import('../src/js/entities/Particle.js');
+    const { SplashParticle, WaterMistParticle } = await import('../src/js/entities/particles/terrainFx.js');
+    const { EnemyHomingMissile } = await import('../src/js/entities/EnemyHomingMissile.js');
+    const { EnemyCruiseMissile } = await import('../src/js/entities/EnemyCruiseMissile.js');
+    const { Grenade } = await import('../src/js/entities/Grenade.js');
+
+    const mine = new Landmine({}, 10, 20);
+    mine.blinkTimer = 1;
+    const mCtx = makeFakeCtx();
+    mine.draw(mCtx);
+    assert.ok(mCtx.calls.some((c) => c.name === 'arc'), '地雷のLED/感知弧が無い');
+
+    const flash = new FlashParticle(50, 50, 28, 20);
+    const fCtx = makeFakeCtx();
+    flash.draw(fCtx);
+    assert.ok(fCtx.calls.filter((c) => c.name === 'stroke').length >= 2, '爆発の十字フレア＆衝撃波リングが無い');
+
+    const spark = new Particle(50, 50, 3.0, -2.0, '#FFD700', 2, 12);
+    const sCtx = makeFakeCtx();
+    spark.draw(sCtx);
+    assert.ok(sCtx.calls.filter((c) => c.name === 'stroke').length >= 2, '高速火花の2重発光尾が無い');
+
+    const splash = new SplashParticle(10, 10, 1.5, -2.5);
+    const spCtx = makeFakeCtx();
+    splash.draw(spCtx);
+    assert.ok(spCtx.calls.some((c) => c.name === 'stroke'), '水しぶきの伸び尾が無い');
+
+    const mist = new WaterMistParticle(null, 10, 10, 0.5, -0.5);
+    const wmCtx = makeFakeCtx();
+    mist.draw(wmCtx);
+    assert.ok(wmCtx.calls.length > 0);
+
+    for (const proj of [
+        new EnemyHomingMissile({}, 20, 20, 0),
+        new EnemyCruiseMissile({}, 20, 20, null),
+        new Grenade({}, 20, 20, 0),
+    ]) {
+        const pCtx = makeFakeCtx();
+        proj.draw(pCtx);
+        assert.ok(pCtx.calls.some((c) => c.name === 'fill'), `${proj.constructor.name}: 描画が空`);
+    }
+});

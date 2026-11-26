@@ -302,31 +302,66 @@ export class EnemyCruiseMissile {
         ctx.translate(this.x, this.y);
         ctx.rotate(this.angle + this.driftAngle);
 
-        // Draw Cruise Missile Body (Dark Gray/Red)
-        // Much larger: 16x8
-        ctx.fillStyle = '#444444';
-        ctx.fillRect(-8, -3, 16, 6);
-
-        // Draw Wings (Red)
-        ctx.fillStyle = '#FF2222';
-        ctx.fillRect(-4, -6, 6, 12); // Top & bottom wings
-
-        // Draw Engine Exhaust (Orange)
-        ctx.fillStyle = '#FF8800';
-        ctx.fillRect(-10, -2, 2, 4);
-
-        // Draw Tip (Yellow)
-        ctx.fillStyle = '#FFFF00';
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
+        // 2026年版 大型ステルス巡航ミサイル（アフターバーナー＋後退翼＋立体胴体＋シーカー）
+        if (hasGrad) {
+            const jet = ctx.createLinearGradient(-22, 0, -8, 0);
+            jet.addColorStop(0, 'rgba(60, 220, 255, 0)');
+            jet.addColorStop(0.45, 'rgba(255, 130, 35, 0.85)');
+            jet.addColorStop(1, '#FFFFFF');
+            ctx.fillStyle = jet;
+        } else {
+            ctx.fillStyle = '#FF8800';
+        }
         ctx.beginPath();
-        ctx.moveTo(8, -3);
-        ctx.lineTo(14, 0);
-        ctx.lineTo(8, 3);
+        ctx.moveTo(-8.5, -2.8);
+        ctx.lineTo(-21, 0);
+        ctx.lineTo(-8.5, 2.8);
+        ctx.closePath();
         ctx.fill();
+
+        // 大型後退デルタ主翼＋尾翼
+        ctx.fillStyle = '#C81E2B';
+        ctx.beginPath();
+        ctx.moveTo(2, -3); ctx.lineTo(-3, -7.2); ctx.lineTo(-6.2, -7.2); ctx.lineTo(-4.5, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(2, 3); ctx.lineTo(-3, 7.2); ctx.lineTo(-6.2, 7.2); ctx.lineTo(-4.5, 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // 立体ステルス胴体
+        if (hasGrad) {
+            const bg = ctx.createLinearGradient(0, -3.5, 0, 3.5);
+            bg.addColorStop(0, '#9AA8B8');
+            bg.addColorStop(0.45, '#4A5462');
+            bg.addColorStop(1, '#1A2028');
+            ctx.fillStyle = bg;
+        } else {
+            ctx.fillStyle = '#444444';
+        }
+        ctx.fillRect(-8.5, -3.2, 16.5, 6.4);
+        ctx.fillStyle = '#FF3848';
+        ctx.fillRect(2.5, -3.2, 2.2, 6.4);
+        ctx.fillStyle = 'rgba(235, 248, 255, 0.55)';
+        ctx.fillRect(-7.5, -2.5, 14.5, 1.0);
+
+        // 鋭利な弾頭ノーズコーン＋発光シーカー
+        ctx.fillStyle = '#FFD238';
+        ctx.beginPath();
+        ctx.moveTo(8, -3.2);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(8, 3.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#3EF2FF';
+        ctx.fillRect(9.5, -0.8, 2.2, 1.6);
 
         // Draw HP indicator if damaged
         if (this.hp < CRUISE_MISSILE_HP) {
-            ctx.fillStyle = 'rgba(255, 0, 0, 0.5)'; // Flash red
-            ctx.fillRect(-8, -4, 16, 8);
+            ctx.fillStyle = 'rgba(255, 45, 45, 0.45)';
+            ctx.fillRect(-8.5, -4, 17, 8);
         }
 
         ctx.restore();

@@ -123,28 +123,75 @@ export class Landmine {
     draw(ctx) {
         if (!this.alive) return;
 
-        const blinkOn = (this.blinkTimer % LANDMINE_BLINK_INTERVAL) < (LANDMINE_BLINK_INTERVAL / 2);
+        const cycle = (this.blinkTimer % LANDMINE_BLINK_INTERVAL) / LANDMINE_BLINK_INTERVAL;
+        const blinkOn = cycle < 0.5;
+        const pulse = 0.5 + 0.5 * Math.sin(cycle * Math.PI * 2);
+        const cx = this.x + this.width / 2;
+        const bottomY = this.y + this.height;
+        const hasGrad = typeof ctx.createLinearGradient === 'function';
 
-        // --- Base (dark metallic rectangle) ---
-        ctx.fillStyle = '#3a3a3a';
-        ctx.fillRect(this.x, this.y, this.width, this.height);
+        ctx.save();
 
-        // --- Top highlight ---
-        ctx.fillStyle = '#555555';
-        ctx.fillRect(this.x + 1, this.y, this.width - 2, 2);
-
-        // --- Blinking LED (red dot) ---
-        if (blinkOn) {
-            ctx.fillStyle = '#FF0000';
-            ctx.beginPath();
-            ctx.arc(this.x + this.width / 2, this.y + 2, 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Glow effect
-            ctx.fillStyle = 'rgba(255, 50, 50, 0.3)';
-            ctx.beginPath();
-            ctx.arc(this.x + this.width / 2, this.y + 2, 4, 0, Math.PI * 2);
-            ctx.fill();
+        // 1) ミリタリー傾斜台座ケーシング（アンカー爪＋鋳造メタル勾配）
+        if (hasGrad) {
+            const g = ctx.createLinearGradient(this.x, this.y, this.x, bottomY);
+            g.addColorStop(0, '#6A7478');
+            g.addColorStop(0.5, '#3A4246');
+            g.addColorStop(1, '#1A2024');
+            ctx.fillStyle = g;
+        } else {
+            ctx.fillStyle = '#3A4246';
         }
+        ctx.beginPath();
+        ctx.moveTo(this.x - 1, bottomY);
+        ctx.lineTo(this.x + 1.2, this.y + 1.5);
+        ctx.lineTo(this.x + this.width - 1.2, this.y + 1.5);
+        ctx.lineTo(this.x + this.width + 1, bottomY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 上面圧力センサープレート＋警戒ハザード帯
+        ctx.fillStyle = '#8C989E';
+        ctx.fillRect(this.x + 2, this.y + 0.5, this.width - 4, 1.5);
+        ctx.fillStyle = '#E5A822';
+        ctx.fillRect(this.x + 1.5, bottomY - 2.2, 2.5, 1.3);
+        ctx.fillRect(this.x + this.width - 4.0, bottomY - 2.2, 2.5, 1.3);
+        // 側面の金属リベット
+        ctx.fillStyle = '#B8C4CA';
+        ctx.fillRect(this.x + 0.8, bottomY - 1.5, 1, 1);
+        ctx.fillRect(this.x + this.width - 1.8, bottomY - 1.5, 1, 1);
+
+        // 2) 中央のドーム型信管＋パルス発光LED＆薄い感知アーク
+        const ledY = this.y + 1.2;
+        ctx.fillStyle = blinkOn ? '#FF2233' : '#551418';
+        ctx.beginPath();
+        ctx.arc(cx, ledY, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (blinkOn) {
+            ctx.globalCompositeOperation = 'lighter';
+            if (typeof ctx.createRadialGradient === 'function') {
+                const rad = 5.5 + pulse * 3.0;
+                const glow = ctx.createRadialGradient(cx, ledY, 0, cx, ledY, rad);
+                glow.addColorStop(0, 'rgba(255, 120, 120, 0.95)');
+                glow.addColorStop(0.4, 'rgba(255, 35, 50, 0.45)');
+                glow.addColorStop(1, 'rgba(255, 20, 40, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(cx, ledY, rad, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // 上向きの薄いレーザー感知パルス弧
+            ctx.strokeStyle = `rgba(255, 65, 80, ${0.42 * (1 - cycle * 2)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(cx, ledY, 3.5 + cycle * 12, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(cx - 0.5, ledY - 0.5, 1, 1);
+        }
+
+        ctx.restore();
     }
 }

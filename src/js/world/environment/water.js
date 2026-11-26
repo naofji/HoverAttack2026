@@ -129,26 +129,36 @@ export function createWaterRenderer(env) {
     behindCache.height = map.height;
     const bctx = behindCache.getContext('2d');
 
+    // 2026年版 水深に応じた透明感＆ディープブルーのグラデーション色（1セル fillRect 1回契約を維持）
+    const DEPTH_COLORS = [
+        'rgba(44, 186, 232, 0.34)', // 表層（浅瀬：透き通るアクアシアン）
+        'rgba(30, 152, 214, 0.40)', // 1マス下
+        'rgba(20, 120, 192, 0.46)', // 2マス下
+        'rgba(14, 92, 166, 0.51)',  // 3マス下
+        'rgba(10, 68, 138, 0.56)',  // 4マス下
+        'rgba(8, 50, 112, 0.60)',   // 5マス以上（深水）
+    ];
+    const waterDepthColor = (r, c) => {
+        let depth = 0;
+        while (depth < DEPTH_COLORS.length - 1 && r - depth - 1 >= 0 && map.getWaterPaintTopY(r - depth - 1, c) >= 0) {
+            depth++;
+        }
+        return DEPTH_COLORS[depth];
+    };
+
     // 同じセルを何度も塗り直すので、塗る前に矩形をクリアしてから塗る。
     // そうしないと半透明の水が重ね塗りで濃くなってしまう
     const paint = (cells) => {
-        cctx.fillStyle = WATER_FILL;
         for (const [r, c] of cells) {
             cctx.clearRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-            // 塗りの上端は waterQuery が焼いた値（液面、または天井付きの水の高さ）。タイルの中で
-            // 切り取るだけにする。液面はタイルより上にあることがあり、そのまま使わないと、
-            // ひとつの水塊なのに列ごとに塗りの上端がタイルの上辺で頭打ちになって段々になる
-            // （実機の指摘。線 73px に対し塗り 80px だった）。水量が 0 のセルでも液面が
-            // かかっていれば塗る（量子化のせいで水量が届いていないだけで、水面はそこにある）。
-            // 滝は -1 なのでここでは焼かない。1本の流れとして上端・下端・横位置が決まる
-            // （waterfallRuns.js）ので、drawOverWorld で毎フレーム描く。滝が落ちてくる
-            // 水たまりでは、タイルの上辺から液面までの隙間を滝の帯が埋める（describeFoot）
             const level = map.getWaterPaintTopY(r, c);
             if (level < 0) continue;
             const bottomY = (r + 1) * TILE_SIZE;
             const topY = Math.max(r * TILE_SIZE, Math.min(bottomY, level));
-            if (bottomY - topY > 0) cctx.fillRect(c * TILE_SIZE, topY, TILE_SIZE, bottomY - topY);
-            // 泡のマスもここではただの水（塗りの上端がタイルの上辺）。泡の粒は毎フレーム描く（_updateBubbles）
+            if (bottomY - topY > 0) {
+                cctx.fillStyle = waterDepthColor(r, c);
+                cctx.fillRect(c * TILE_SIZE, topY, TILE_SIZE, bottomY - topY);
+            }
         }
     };
 
@@ -393,40 +403,61 @@ export function createWaterRenderer(env) {
             ctx.shadowBlur = prevShadowBlur || 0;
             ctx.shadowColor = prevShadowColor || 'transparent';
 
-            // 水面下のきらめくコースティクス筋（波に合わせてゆっくり横へ流れる）
-            ctx.fillStyle = 'rgba(160, 245, 255, 0.18)';
+            // 2026年版 水面下の多層コースティクス＆透光シマー＆水中光筋（fillRect のみで描画契約厳守）
             for (const seg of segments) {
                 const avgY = map.getSurfaceY(seg.r, seg.c0);
                 const x0 = seg.c0 * TILE_SIZE;
                 const x1 = (seg.c1 + 1) * TILE_SIZE;
-                const phase = (this.t * 0.55) % 28;
-                for (let x = x0 + phase; x < x1 - 8; x += 28) {
-                    const w = 8 + 4 * Math.sin(x * 0.08 + this.t * 0.06);
-                    const y = avgY + 6 + Math.sin(x * 0.1 + this.t * 0.08) * 2.5;
-                    ctx.fillRect(x, y, w, 1.5);
+
+                // 1) 水面直下の明るい透光ハイライト帯（浅瀬のきらめき）
+                ctx.fillStyle = 'rgba(145, 245, 255, 0.22)';
+                ctx.fillRect(x0, avgY + 1, x1 - x0, 2.5);
+
+                // 2) 表層コースティクス（波と同期して揺らぐシアン光網）
+                ctx.fillStyle = 'rgba(180, 250, 255, 0.28)';
+                const phase1 = (this.t * 0.62) % 24;
+                for (let x = x0 + phase1; x < x1 - 6; x += 24) {
+                    const w = 7 + 4.5 * Math.sin(x * 0.09 + this.t * 0.07);
+                    const y = avgY + 5 + Math.sin(x * 0.11 + this.t * 0.08) * 2.2;
+                    ctx.fillRect(x, y, Math.min(w, x1 - x), 1.6);
+                }
+
+                // 3) 中層コースティクス（逆位相でゆっくり漂う深い光の揺らめき）
+                ctx.fillStyle = 'rgba(90, 225, 255, 0.16)';
+                const phase2 = ((28 - (this.t * 0.38) % 28)) % 28;
+                for (let x = x0 + phase2; x < x1 - 8; x += 28) {
+                    const col = Math.floor((x + 4) / TILE_SIZE);
+                    if (!map.isWater(seg.r + 1, col)) continue;
+                    const w = 10 + 5 * Math.cos(x * 0.07 - this.t * 0.05);
+                    const y = avgY + 15 + Math.cos(x * 0.08 - this.t * 0.06) * 3.0;
+                    ctx.fillRect(x, y, Math.min(w, x1 - x), 1.5);
                 }
             }
 
             this._drawWaterfalls(ctx, startCol, endCol, startRow, endRow);
             this._drawBubbles(ctx, camX, camY);
         },
-        /** 泡の粒を描く（2020年代: 芯＋光沢の丸い輪郭）。寿命の最後の8フレームで薄れる */
+        /** 泡の粒を描く（2026年版: 芯の fillRect 契約を保ちつつ透光ガラス気泡＋鏡面反射点） */
         _drawBubbles(ctx, camX, camY) {
             if (this.bubbles.length === 0) return;
             const canArc = typeof ctx.arc === 'function';
-            ctx.fillStyle = WATER_BUBBLE_COLOR;
-            ctx.strokeStyle = 'rgba(215, 252, 255, 0.55)';
-            ctx.lineWidth = 0.8;
             for (const b of this.bubbles) {
                 if (b.x < camX - 4 || b.x > camX + CANVAS_WIDTH + 4 || b.y < camY - 4 || b.y > camY + CANVAS_HEIGHT + 4) continue;
                 const fade = Math.min(1, (b.life - b.age) / 8);
                 if (fade < 1) ctx.globalAlpha = fade;
-                ctx.fillRect(Math.round(b.x - b.size / 2), Math.round(b.y - b.size / 2), b.size, b.size);
                 if (canArc) {
+                    const r = Math.max(1.5, b.size * 1.05);
+                    ctx.fillStyle = 'rgba(155, 240, 255, 0.30)';
                     ctx.beginPath();
-                    ctx.arc(b.x, b.y, Math.max(1.3, b.size * 0.9), 0, Math.PI * 2);
-                    ctx.stroke();
+                    ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(b.x - r * 0.35, b.y - r * 0.35, Math.max(0.45, r * 0.32), 0, Math.PI * 2);
+                    ctx.fill();
                 }
+                ctx.fillStyle = WATER_BUBBLE_COLOR;
+                ctx.fillRect(Math.round(b.x - b.size / 2), Math.round(b.y - b.size / 2), b.size, b.size);
                 if (fade < 1) ctx.globalAlpha = 1;
             }
         },
@@ -510,21 +541,37 @@ export function createWaterRenderer(env) {
                         if (w > 0) ctx.fillRect(a, sheet.y + 1, w, 1);
                     }
                 }
-                // 着水のしぶき。床（を流れる水の上面）か水たまりの液面で跳ねる。
-                // 当たったところに白く泡立つ帯を2段（外側は薄く広く、内側は明るく）引き、その上で
-                // 粒を跳ねさせる。本物のしぶきと水煙は update が粒（spawnWaterfallSplash）で上げる。
-                // 以前は帯より少し広い線1本と、3px しか跳ねない点3つで地味だった（2026-10-11 実機の指摘）
+                // 2026年版 滝の両縁透光シマー＆高速中央白泡ストリーク
+                if (run.bottomY > run.topY + 4) {
+                    const edgeTop = run.source === 'spill' ? run.topY + WATERFALL_SPILL_ARC_RADIUS : run.topY;
+                    if (run.bottomY > edgeTop) {
+                        ctx.fillStyle = 'rgba(170, 245, 255, 0.30)';
+                        ctx.fillRect(run.x, edgeTop, 1, run.bottomY - edgeTop);
+                        ctx.fillRect(run.x + run.width - 1, edgeTop, 1, run.bottomY - edgeTop);
+                        // 中央の高速落下フォーム筋
+                        ctx.fillStyle = 'rgba(240, 252, 255, 0.78)';
+                        const fastOff = (t * 2 + run.c * 7) % 14;
+                        for (let fy = edgeTop + fastOff; fy + 5 < run.bottomY; fy += 14) {
+                            ctx.fillRect(run.x + run.width * 0.5 - 0.6, fy, 1.2, 5);
+                        }
+                    }
+                    ctx.fillStyle = 'rgba(220, 245, 255, 0.65)';
+                }
+
+                // 着水のしぶき（2026年版: 多層白霧ハロー＋泡立つ帯＋跳ねる飛沫）
                 if (run.landing !== 'none') {
                     const by = Math.round(run.bottomY);
-                    ctx.fillStyle = 'rgba(220, 245, 255, 0.35)';
-                    ctx.fillRect(run.x - 4, by - 1, run.width + 8, 1);
-                    ctx.fillStyle = 'rgba(235, 250, 255, 0.55)';
+                    ctx.fillStyle = 'rgba(165, 242, 255, 0.22)';
+                    ctx.fillRect(run.x - 7, by - 5, run.width + 14, 5);
+                    ctx.fillStyle = 'rgba(220, 245, 255, 0.38)';
+                    ctx.fillRect(run.x - 4, by - 1, run.width + 8, 1.5);
+                    ctx.fillStyle = 'rgba(245, 253, 255, 0.72)';
                     ctx.fillRect(run.x - 2, by - 3, run.width + 4, 2);
-                    ctx.fillStyle = 'rgba(220, 245, 255, 0.65)';
+                    ctx.fillStyle = 'rgba(220, 245, 255, 0.75)';
                     const splashY = by - 4;
                     for (let s = 0; s < 5; s++) {
                         const sx = run.x - 4 + ((t * 2 + s * 5 + run.c * 3) % (run.width + 8));
-                        const sy = splashY - Math.abs(Math.sin(t * 0.35 + s * 2 + run.c) * 5);
+                        const sy = splashY - Math.abs(Math.sin(t * 0.35 + s * 2 + run.c) * 6);
                         ctx.fillRect(sx, sy, 1.5, 1.5);
                     }
                 }
@@ -536,8 +583,8 @@ export function createWaterRenderer(env) {
                 ctx.fillRect(run.x + run.width / 2 - 2, run.topY, 4, 1);
             }
         },
-        drawOverlay() {},
-        drawDemoOverlay() {},
+        drawOverlay() { },
+        drawDemoOverlay() { },
     };
     return renderer;
 }

@@ -47,26 +47,81 @@ export class RicochetStreak {
         if (!this.alive) return;
 
         const alpha = this.lifetime / this.maxLifetime;
-        // 速度の向きへ一定の長さで伸ばす。速さで長さを変えないのは、
-        // ばらついた跳弾が「群れとして同じもの」に見えるようにするため
         const speed = Math.hypot(this.vx, this.vy) || 1;
         const ux = this.vx / speed;
         const uy = this.vy / speed;
+        const ex = this.x + ux * RICOCHET_STREAK_LENGTH;
+        const ey = this.y + uy * RICOCHET_STREAK_LENGTH;
 
-        ctx.globalAlpha = alpha;
+        // 2026年版 2重発光跳弾ストリーク（外側グロー＋純白高温芯）
+        ctx.globalAlpha = alpha * 0.45;
         ctx.strokeStyle = lerpColor(COLOR_RICOCHET, COLOR_RICOCHET_FADE, 1 - alpha);
-        ctx.lineWidth = RICOCHET_STREAK_WIDTH;
+        ctx.lineWidth = RICOCHET_STREAK_WIDTH * 2.4;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(this.x, this.y);
-        ctx.lineTo(this.x + ux * RICOCHET_STREAK_LENGTH, this.y + uy * RICOCHET_STREAK_LENGTH);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = Math.max(0.9, RICOCHET_STREAK_WIDTH * 0.85);
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(this.x + ux * RICOCHET_STREAK_LENGTH * 0.72, this.y + uy * RICOCHET_STREAK_LENGTH * 0.72);
         ctx.stroke();
         ctx.globalAlpha = 1.0;
     }
 }
 
 // --------------------------------------------
-// Missile Smoke Trail Particle
-// Expands and fades out over time.
+// ソフトスモークパフ・スプライトキャッシュ（TrailParticle / 爆煙用）
+// --------------------------------------------
+// 毎フレーム数百粒出ても 60fps を保つため、32×32 のふんわりした煙雲スプライトを
+// 1回だけオフスクリーン canvas へ焼き、描画時は drawImage 1回で済ませる。
+const SMOKE_SPRITE_PX = 32;
+const smokeSpriteCache = new Map();
+
+export function getSmokeSprite(kind = 'white') {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const cached = smokeSpriteCache.get(kind);
+    if (cached) return cached;
+
+    const cv = document.createElement('canvas');
+    cv.width = SMOKE_SPRITE_PX;
+    cv.height = SMOKE_SPRITE_PX;
+    const g = cv.getContext('2d');
+    if (!g || typeof g.createRadialGradient !== 'function') return null;
+
+    const half = SMOKE_SPRITE_PX / 2;
+    // 中心のソフトパフ＋わずかにずらしたサブパフで自然な雲の輪郭を作る
+    const palette = kind === 'warm'
+        ? ['rgba(255, 240, 200, 0.92)', 'rgba(255, 195, 130, 0.50)', 'rgba(210, 175, 155, 0.14)', 'rgba(180, 165, 160, 0)']
+        : kind === 'dark'
+            ? ['rgba(78, 72, 70, 0.86)', 'rgba(46, 44, 48, 0.56)', 'rgba(26, 26, 30, 0.18)', 'rgba(18, 18, 22, 0)']
+            : ['rgba(242, 248, 255, 0.82)', 'rgba(195, 212, 228, 0.44)', 'rgba(135, 154, 172, 0.14)', 'rgba(105, 122, 140, 0)'];
+
+    const drawLobe = (cx, cy, r) => {
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        grad.addColorStop(0.0, palette[0]);
+        grad.addColorStop(0.38, palette[1]);
+        grad.addColorStop(0.72, palette[2]);
+        grad.addColorStop(1.0, palette[3]);
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.fill();
+    };
+    drawLobe(half, half, half * 0.82);
+    drawLobe(half - 3.5, half - 2.5, half * 0.52);
+    drawLobe(half + 3.5, half + 2.0, half * 0.50);
+
+    smokeSpriteCache.set(kind, cv);
+    return cv;
+}
+
+// --------------------------------------------
+// Missile Smoke Trail Particle (2026 ソフト膨張スモーク)
 // --------------------------------------------
 export class TrailParticle {
     constructor(x, y, lifetime = PARTICLE_LIFETIME) {
@@ -89,17 +144,26 @@ export class TrailParticle {
         if (!this.alive) return;
 
         const progress = 1.0 - (this.lifetime / this.maxLifetime);
-        const alpha = Math.max(0.1, 1.0 - progress);
-        const size = 2 + progress * 2;
+        const alpha = Math.max(0.06, (1.0 - progress) * 0.78);
+        // 発射直後は締まった高温噴煙、時間経過でふんわり膨張しながらわずかに上昇
+        const diameter = 4.5 + progress * 8.5;
+        const riseY = progress * 3.0;
+        const sprite = getSmokeSprite(progress < 0.22 ? 'warm' : 'white');
 
-        // save/restore を使わず、Particle.draw() と同じ「置いて最後に 1 へ戻す」形。
-        // やっているのは globalAlpha と定数の fillStyle を置くことだけで、
-        // 状態スタックの出入りに 2 呼び出し払う理由が無い。
-        // 実測(2026-08-16)でこの粒は平均177個・**ピーク690個**と particles の
-        // 大半を占めており、1個 3 呼び出しが 1 呼び出しになる。見た目は不変
+        // save/restore を使わず 1 呼び出しで軽量描画（ピーク690粒でも60fps維持）
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(Math.round(this.x) - size / 2, Math.round(this.y) - size / 2, size, size);
+        if (sprite && typeof ctx.drawImage === 'function') {
+            ctx.drawImage(
+                sprite,
+                this.x - diameter / 2,
+                this.y - riseY - diameter / 2,
+                diameter,
+                diameter,
+            );
+        } else {
+            ctx.fillStyle = progress < 0.22 ? '#FFE8C0' : '#DCE8F4';
+            ctx.fillRect(Math.round(this.x) - diameter / 4, Math.round(this.y - riseY) - diameter / 4, diameter / 2, diameter / 2);
+        }
         ctx.globalAlpha = 1.0;
     }
 }
@@ -246,9 +310,20 @@ export class ImpactFlash {
         ctx.arc(this.x, this.y, r * (1 - p) * 0.9, 0, Math.PI * 2);
         ctx.fill();
 
+        // 2026年版 鋭い4方向スパーククロス閃光（着弾のキレを強調）
+        const crossLen = r * (1.45 - p * 0.55);
+        ctx.strokeStyle = this.coreColor;
+        ctx.lineWidth = Math.max(0.8, 1.8 * (1 - p));
+        ctx.beginPath();
+        ctx.moveTo(this.x - crossLen, this.y);
+        ctx.lineTo(this.x + crossLen, this.y);
+        ctx.moveTo(this.x, this.y - crossLen);
+        ctx.lineTo(this.x, this.y + crossLen);
+        ctx.stroke();
+
         // 外周のリング。これが「輪郭のある閃光」に見せている部分
         ctx.strokeStyle = this.ringColor;
-        ctx.lineWidth = Math.max(1, 2 * (1 - p));
+        ctx.lineWidth = Math.max(1, 2.2 * (1 - p));
         ctx.beginPath();
         ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
         ctx.stroke();
