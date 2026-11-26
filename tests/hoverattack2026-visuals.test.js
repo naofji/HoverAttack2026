@@ -395,4 +395,17 @@ test('HoverAttack2026: 自機バーナー光彩は背部ノズル位置にあり
     const eBulletArc = arcs.find((a) => a.x === 210);
     assert.ok(pBulletArc && eBulletArc, '自機弾・敵弾のブルームが見つからない');
     assert.equal(pBulletArc.r, eBulletArc.r, '自機弾と敵弾のブルームサイズが異なる');
+
+    // 4) クロスヘアと HUD 武器選択がオレンジ系統に揃っていること
+    const { COLOR_CROSSHAIR } = await import('../src/js/utils/Constants.js');
+    const { HUD } = await import('../src/js/ui/HUD.js');
+    assert.ok(COLOR_CROSSHAIR.startsWith('rgba(255,'), `クロスヘア色がオレンジ系でない: ${COLOR_CROSSHAIR}`);
+    const hudCtx = makeFakeCtx();
+    const hud = Object.create(HUD.prototype);
+    hud._drawWeaponSlots(hudCtx, {
+        missiles: 10, grenades: 5, mgBurstLeft: 16, mgReloadTimer: 0, currentWeapon: 'mg',
+    }, 20, 100);
+    const hudFills = hudCtx.calls.filter((c) => c.name === 'set:fillStyle').map((c) => c.args[0]);
+    assert.ok(hudFills.includes('#FF962A'), 'HUD 武器選択バーがオレンジ系になっていない');
+    assert.ok(hudFills.includes('#FFA038'), 'HUD 選択中武器ラベルがオレンジ系になっていない');
 });

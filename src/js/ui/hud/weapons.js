@@ -34,12 +34,18 @@ export const HudWeapons = {
     _drawWeaponSlots(ctx, player, y, zoneX) {
         if (!player) return;
         const slots = [
-            { label: 'MISSILE',     value: String(Math.floor(player.missiles)).padStart(3, ' '),
-              state: player.currentWeapon === 'missile' ? 'sel' : 'off' },
-            { label: 'MACHINE GUN', value: player.mgReloadTimer > 0 ? 'RELOAD' : `RDY ${player.mgBurstLeft}`,
-              state: player.currentWeapon === 'mg' ? 'sel' : 'off' },
-            { label: 'GRENADE',     value: String(Math.floor(player.grenades)).padStart(3, ' '),
-              state: 'always' },
+            {
+                label: 'MISSILE', value: String(Math.floor(player.missiles)).padStart(3, ' '),
+                state: player.currentWeapon === 'missile' ? 'sel' : 'off'
+            },
+            {
+                label: 'MACHINE GUN', value: player.mgReloadTimer > 0 ? 'RELOAD' : `RDY ${player.mgBurstLeft}`,
+                state: player.currentWeapon === 'mg' ? 'sel' : 'off'
+            },
+            {
+                label: 'GRENADE', value: String(Math.floor(player.grenades)).padStart(3, ' '),
+                state: 'always'
+            },
         ];
 
         let x = zoneX;
@@ -56,29 +62,30 @@ export const HudWeapons = {
             const slotW = SLOT_BORDER + SLOT_PAD * 2 + inner;
 
             if (slot.state === 'sel') {
+                // 2026年版 武器選択ハイライト（自機弾・クロスヘアと合わせたオレンジ系統）
                 if (typeof ctx.createLinearGradient === 'function') {
                     const selGrad = ctx.createLinearGradient(x, y - 13, x + slotW, y + 13);
-                    selGrad.addColorStop(0, 'rgba(46, 230, 255, 0.22)');
-                    selGrad.addColorStop(0.65, 'rgba(46, 175, 255, 0.09)');
-                    selGrad.addColorStop(1, 'rgba(255, 185, 48, 0.06)');
+                    selGrad.addColorStop(0, 'rgba(255, 145, 36, 0.26)');
+                    selGrad.addColorStop(0.65, 'rgba(255, 130, 30, 0.11)');
+                    selGrad.addColorStop(1, 'rgba(255, 185, 48, 0.05)');
                     ctx.fillStyle = selGrad;
                 } else {
-                    ctx.fillStyle = 'rgba(46, 230, 255, 0.15)';
+                    ctx.fillStyle = 'rgba(255, 145, 36, 0.18)';
                 }
                 ctx.fillRect(x, y - 13, slotW, 26);
-                ctx.fillStyle = '#2EE6FF';
+                ctx.fillStyle = '#FF962A';
                 ctx.fillRect(x, y - 13, SLOT_BORDER, 26);
-                ctx.strokeStyle = 'rgba(46, 230, 255, 0.35)';
+                ctx.strokeStyle = 'rgba(255, 160, 52, 0.45)';
                 ctx.lineWidth = 1;
                 ctx.strokeRect(x + 0.5, y - 12.5, slotW - 1, 25);
             }
 
             const textX = x + SLOT_INSET;
             ctx.font = HUD_LABEL_FONT;
-            ctx.fillStyle = dim ? '#435C78' : (slot.state === 'sel' ? '#2EE6FF' : '#FFCC00');
+            ctx.fillStyle = dim ? '#435C78' : (slot.state === 'sel' ? '#FFA038' : '#FFCC00');
             ctx.fillText(slot.label, textX, y);
             ctx.font = dim ? 'bold 15px "JetBrains Mono", monospace' : 'bold 19px "JetBrains Mono", monospace';
-            ctx.fillStyle = dim ? '#69839E' : '#F4FAFF';
+            ctx.fillStyle = dim ? '#69839E' : '#FFF6EB';
             ctx.fillText(slot.value, textX + labelW + 9, y);
 
             x += slotW + SLOT_GAP;
@@ -132,13 +139,13 @@ export const HudWeapons = {
         // Color by fuel level — cyan when burst jump is available
         const canBurst = player && player.hoverFuel >= BURST_MIN_FUEL;
         let fuelColor = '#FF0000';
-        if      (canBurst)        fuelColor = '#00FFFF';
+        if (canBurst) fuelColor = '#00FFFF';
         else if (fuelRatio > 0.5) fuelColor = '#00FF00';
         else if (fuelRatio > 0.3) fuelColor = '#FFAA00';
 
         const tri = (w, h) => {
             ctx.beginPath();
-            ctx.moveTo(barX,     barY);
+            ctx.moveTo(barX, barY);
             ctx.lineTo(barX + w, barY - h);
             ctx.lineTo(barX + w, barY);
             ctx.closePath();

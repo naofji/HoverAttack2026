@@ -44,15 +44,15 @@ export function crosshairScreenPos(game) {
     const maxY = game.canvas.height - HUD_BOTTOM_HEIGHT;
 
     // クランプされた方向を記録してから補正
-    const clampedLeft  = mx < minX;
+    const clampedLeft = mx < minX;
     const clampedRight = mx > maxX;
-    const clampedUp    = my < minY;
-    const clampedDown  = my > maxY;
+    const clampedUp = my < minY;
+    const clampedDown = my > maxY;
 
-    if (clampedLeft)  mx = minX;
+    if (clampedLeft) mx = minX;
     if (clampedRight) mx = maxX;
-    if (clampedUp)    my = minY;
-    if (clampedDown)  my = maxY;
+    if (clampedUp) my = minY;
+    if (clampedDown) my = maxY;
 
     return { x: mx, y: my, clampedLeft, clampedRight, clampedUp, clampedDown };
 }
@@ -75,9 +75,9 @@ export class Crosshair {
         const size = 12;
         const gap = 3;
 
-        // 色の優先順位: スナップ中/オートエイム有効 > ロックオン > 通常
+        // 色の優先順位: スナップ中/オートエイム有効(赤) > ロックオン(高視認性イエロー) > 通常(高視認性アンバーオレンジ)
         const isSnapping = !!autoAimTarget;
-        const color = (isSnapping || autoAimActive) ? '#FF3300' : (input.crosshairLocked ? '#FFD644' : COLOR_CROSSHAIR);
+        const color = (isSnapping || autoAimActive) ? '#FF3300' : (input.crosshairLocked ? '#FFEE44' : COLOR_CROSSHAIR);
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = (isSnapping || input.crosshairLocked) ? 2.2 : 1.5;
@@ -190,7 +190,7 @@ export class Crosshair {
             if (clampedUp) {
                 // 頂点(mx, my)、底辺は下方へ伸びる ▲
                 ctx.beginPath();
-                ctx.moveTo(mx,      my);
+                ctx.moveTo(mx, my);
                 ctx.lineTo(mx - tw, my + th);
                 ctx.lineTo(mx + tw, my + th);
                 ctx.closePath();
@@ -199,7 +199,7 @@ export class Crosshair {
             if (clampedDown) {
                 // 頂点(mx, my)、底辺は上方へ伸びる ▼
                 ctx.beginPath();
-                ctx.moveTo(mx,      my);
+                ctx.moveTo(mx, my);
                 ctx.lineTo(mx - tw, my - th);
                 ctx.lineTo(mx + tw, my - th);
                 ctx.closePath();
@@ -208,7 +208,7 @@ export class Crosshair {
             if (clampedLeft) {
                 // 頂点(mx, my)、底辺は右方へ伸びる ◀
                 ctx.beginPath();
-                ctx.moveTo(mx,      my);
+                ctx.moveTo(mx, my);
                 ctx.lineTo(mx + th, my - tw);
                 ctx.lineTo(mx + th, my + tw);
                 ctx.closePath();
@@ -217,7 +217,7 @@ export class Crosshair {
             if (clampedRight) {
                 // 頂点(mx, my)、底辺は左方へ伸びる ▶
                 ctx.beginPath();
-                ctx.moveTo(mx,      my);
+                ctx.moveTo(mx, my);
                 ctx.lineTo(mx - th, my - tw);
                 ctx.lineTo(mx - th, my + tw);
                 ctx.closePath();
