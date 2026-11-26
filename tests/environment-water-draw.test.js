@@ -330,12 +330,14 @@ test('沈んだ浅いセルの隣の岩は、前景の塗りと同じ高さ（�
 function tileTopCanvas() {
   const tops = new Map();
   tops.counts = new Map();
+  tops.colors = new Map();
   const ctx = makeFakeCtx();
   ctx.clearRect = (x, y, w, h) => {
     for (let ty = Math.floor(y / TILE_SIZE); ty < Math.ceil((y + h) / TILE_SIZE); ty++) {
       for (let tx = Math.floor(x / TILE_SIZE); tx < Math.ceil((x + w) / TILE_SIZE); tx++) {
         tops.delete(`${ty},${tx}`);
         tops.counts.delete(`${ty},${tx}`);
+        tops.colors.delete(`${ty},${tx}`);
       }
     }
   };
@@ -344,6 +346,7 @@ function tileTopCanvas() {
     const key = `${Math.floor(y / TILE_SIZE)},${Math.floor(x / TILE_SIZE)}`;
     tops.set(key, Math.min(tops.get(key) ?? Infinity, y));
     tops.counts.set(key, (tops.counts.get(key) ?? 0) + 1);
+    tops.colors.set(key, ctx.fillStyle);
   };
   return { width: 0, height: 0, getContext: () => ctx, tops };
 }
@@ -387,7 +390,9 @@ async function assertRepaintMatchesFresh(map, renderer, fore, behind, changedCel
     .filter((k) => a.get(k) !== b.get(k)).map((k) => `${k}: ${a.get(k)} / ${b.get(k)}`);
   assert.deepEqual(diff(fore, fresh.fore), [], '前景の塗りが古いまま残っている（差分 / 塗り直し）');
   assert.deepEqual(diff(fore.counts, fresh.fore.counts), [], '前景の塗りの回数が違う＝泡の粒が古い（差分 / 塗り直し）');
+  assert.deepEqual(diff(fore.colors, fresh.fore.colors), [], '前景の塗り色が古いまま残っている＝まだら（差分 / 塗り直し）');
   assert.deepEqual(diff(behind, fresh.behind), [], '岩の背後の塗りが古いまま残っている（差分 / 塗り直し）');
+  assert.deepEqual(diff(behind.colors, fresh.behind.colors), [], '岩の背後の塗り色が食い違う（差分 / 塗り直し）');
 }
 
 /** 行2の左4セルが水量4、行3が満水の池。右の行3の真上の空セルは液面の高さで薄く塗られる
@@ -711,4 +716,32 @@ test('撒いた泡には別の上限があり、泡のマスの粒を締め出�
   }
   assert.equal(renderer.bubbles.filter((b) => b.spawned).length, WATER_BUBBLE_SPAWNED_MAX, '前提: 撒いた泡は残っている');
   assert.ok(foam > 0, '撒いた泡で泡のマスの粒が締め出された');
+});
+
+test('水中に沈んだ陸地（岩）の真下や水位変動後でも水キャッシュの塗り色が均一でまだらにならない', async () => {
+  const map = makeWaterMap(`
+    ............
+    .8888888888.
+    .888####888.
+    .8888888888.
+    .8888888888.
+    ############
+  `);
+  const { renderer, fore, behind } = await rendererWithTops(map);
+  map.game = { env: { renderer } };
+
+  // 沈んだ岩（行2 列4..7）の真下（行3 列4..7）も、横の水（行3 列1..3）も、岩の背後（behind）も同色
+  const baseColor = fore.colors.get('3,1');
+  assert.ok(baseColor, '前提: 水セルに塗り色がある');
+  for (let c = 1; c <= 10; c++) {
+    assert.equal(fore.colors.get(`3,${c}`), baseColor, `行3列${c} の色が周囲と食い違ってまだらになっている`);
+  }
+  assert.equal(behind.colors.get('2,4'), baseColor, '沈んだ岩の背後の水色が前景水と一致しない');
+
+  // 水位が下がっても下のセルの色を含めて全列塗り直しと完全一致する
+  for (let c = 1; c <= 10; c++) map.water[1 * map.cols + c] = 0;
+  await assertRepaintMatchesFresh(
+    map, renderer, fore, behind,
+    Array.from({ length: 10 }, (_, i) => [1, i + 1]),
+  );
 });
