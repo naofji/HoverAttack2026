@@ -16,7 +16,10 @@ import { flagEmoji } from '../../utils/geo.js';
 import { formatClock } from '../../utils/formatTime.js';
 import { lerpColor } from '../../utils/color.js';
 import { drawStageScene, stageTitle } from '../StageScene.js';
-import { TIER, ROW_HIGHLIGHT, SPACE, lineHeight, font, drawScanlines } from '../theme.js';
+import {
+    UI, TIER, ROW_HIGHLIGHT, SPACE, lineHeight, headingFont, tabularFont,
+    drawFrame, drawTacticalBg, drawHeaderWings, drawCornerBrackets, hexToRgbString,
+} from '../theme.js';
 import {
     RANKING_COLUMNS, RANKING_TABLE_WIDTH, RANKING_SLOTS,
     FAME_COLUMNS, FAME_BLOCK_WIDTH,
@@ -26,48 +29,92 @@ import {
 export const RankingScreens = {
     _drawRankingList(ctx, o) {
         const canvas = this.game.canvas;
+        const W = canvas.width;
+        const H = canvas.height;
+        const cx = W / 2;
+        const t = Date.now() * 0.001;
         const cols = RANKING_COLUMNS;
         const tableW = RANKING_TABLE_WIDTH;
-        const left = Math.round((canvas.width - tableW) / 2);
+        const left = Math.round((W - tableW) / 2);
+        const accentRgb = hexToRgbString(o.titleColor);
 
-        ctx.fillStyle = o.bg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // タイトル・操作説明と共通の 2026 年版ディープスペース＋透視ホログリッド背景（走査線1パス含む）
+        drawTacticalBg(ctx, W, H, accentRgb, t);
 
+        // 左右ウイングライン＋Orbitron メタリック見出し
+        drawHeaderWings(ctx, cx, 32, Math.min(340, W * 0.34), Math.min(540, W * 0.46), accentRgb);
         ctx.textAlign = 'center';
-        ctx.font = font('title', true);
-        this._metallicText(ctx, o.title, canvas.width / 2, 40, o.titleColor);
+        ctx.font = headingFont('title', true);
+        this._metallicText(ctx, o.title, cx, 40, o.titleColor);
 
         // 副題は表題の説明。小さくして表題との差をはっきりさせる。
         ctx.fillStyle = o.subtitleColor;
-        ctx.font = font('small');
-        ctx.fillText(o.subtitle, canvas.width / 2, 40 + SPACE.md + 2);
+        ctx.font = headingFont('small');
+        ctx.fillText(o.subtitle, cx, 40 + SPACE.md + 2);
 
-        // --- 見出し行 ---
+        // --- 見出し行とグラスパネル枠 ---
         const headerY = 40 + SPACE.md + SPACE.lg + 2;
+        const scores = o.scores || [];
+        const slots = RANKING_SLOTS;
+        const startY = headerY + SPACE.lg + SPACE.xs;
+        const bottom = H - SPACE.xl;
+        const lineH = Math.floor((bottom - startY) / slots);
+
+        // 表全体を 2026 年版タクティカル・グラスパネルに収める
+        const panelPadX = 28;
+        const panelX = left - panelPadX;
+        const panelW = tableW + panelPadX * 2;
+        const panelY = headerY - 18;
+        const panelH = (startY + (slots - 1) * lineH + 16) - panelY;
+        drawFrame(ctx, panelX, panelY, panelW, panelH, `rgba(${accentRgb}, 0.55)`, {
+            fill: UI.panelFill, radius: 10, lineWidth: 1.25,
+        });
+        drawCornerBrackets(ctx, panelX + 2, panelY + 2, panelW - 4, panelH - 4, o.titleColor, 12);
+
+        // 列見出し帯（グラデーションヘッダ）
+        const headBandH = 26;
+        if (typeof ctx.createLinearGradient === 'function') {
+            const hg = ctx.createLinearGradient(panelX + 6, 0, panelX + panelW - 6, 0);
+            hg.addColorStop(0, `rgba(${accentRgb}, 0.06)`);
+            hg.addColorStop(0.5, `rgba(${accentRgb}, 0.16)`);
+            hg.addColorStop(1, `rgba(${accentRgb}, 0.06)`);
+            ctx.fillStyle = hg;
+        } else {
+            ctx.fillStyle = 'rgba(22, 48, 86, 0.55)';
+        }
+        ctx.fillRect(panelX + 6, headerY - 14, panelW - 12, headBandH);
+
         ctx.fillStyle = o.subtitleColor;
-        ctx.font = font('small', true);
+        ctx.font = headingFont('small', true);
         for (const c of cols) {
             ctx.textAlign = c.align;
             ctx.fillText(c.label, left + c.x, headerY);
         }
-        ctx.strokeStyle = o.subtitleColor;
+        ctx.strokeStyle = `rgba(${accentRgb}, 0.45)`;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(left, headerY + SPACE.sm + 0.5);
-        ctx.lineTo(left + tableW, headerY + SPACE.sm + 0.5);
+        ctx.moveTo(panelX + 10, headerY + SPACE.sm + 3.5);
+        ctx.lineTo(panelX + panelW - 10, headerY + SPACE.sm + 3.5);
         ctx.stroke();
 
-        const scores = o.scores || [];
-        const slots = RANKING_SLOTS;
-        const startY = headerY + SPACE.lg + SPACE.xs;
-        const bottom = canvas.height - SPACE.xl;
-        const lineH = Math.floor((bottom - startY) / slots);
-        const emptyShade = lerpColor(o.rowDim, o.bg, 0.45);
+        const emptyShade = lerpColor(o.rowDim, UI.bg, 0.35);
 
-        ctx.font = font('body', true);
+        // ランキングの数字・名前列は幾何学固定幅（Azeret Mono）で縦の桁を揃える
+        ctx.font = tabularFont('body', true);
         for (let index = 0; index < slots; index++) {
             const entry = scores[index];
             const rowY = startY + index * lineH;
+
+            // 交互の極薄ストライプ背景＋トップ3は左端に金・銀・銅のアクセントバー
+            if (index % 2 === 0) {
+                ctx.fillStyle = `rgba(${accentRgb}, 0.035)`;
+                ctx.fillRect(panelX + 10, rowY - Math.round(lineH * 0.70), panelW - 20, lineH - 2);
+            }
+            if (entry && index < 3) {
+                const medal = index === 0 ? UI.gold : (index === 1 ? UI.silver : UI.bronze);
+                ctx.fillStyle = medal;
+                ctx.fillRect(panelX + 10, rowY - Math.round(lineH * 0.62), 3, lineH - 6);
+            }
 
             if (!entry) {
                 // 空き枠。順位だけ残して他は罫で埋める。
@@ -109,8 +156,6 @@ export const RankingScreens = {
             }
         }
 
-        drawScanlines(ctx, canvas.width, canvas.height);
-
         ctx.textAlign = 'center';
         this._drawStartHint(ctx);
         ctx.textAlign = 'left';
@@ -138,25 +183,34 @@ export const RankingScreens = {
 
     drawWallOfFame(ctx, fame) {
         const canvas = this.game.canvas;
+        const W = canvas.width;
+        const H = canvas.height;
+        const cx = W / 2;
+        const t = Date.now() * 0.001;
+        const goldRgb = hexToRgbString(TIER.fame.title);
 
-        ctx.fillStyle = TIER.fame.bg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // タイトルと共通のディープスペース背景＋ゴールドの環境ハロー（走査線1パス含む）
+        drawTacticalBg(ctx, W, H, goldRgb, t);
+        drawHeaderWings(ctx, cx, 32, 230, Math.min(520, W * 0.45), goldRgb);
 
         // 表題。この画面の主役なので最大サイズ＋クローム。
-        ctx.font = font('title', true);
+        ctx.font = headingFont('title', true);
         ctx.textAlign = 'center';
-        this._metallicText(ctx, '✦ WALL OF FAME ✦', canvas.width / 2, 40, TIER.fame.title);
+        this._metallicText(ctx, '✦ WALL OF FAME ✦', cx, 40, TIER.fame.title);
 
         // 副題は「表題の説明」であって見出しではない。小さく落ち着かせて、
         // 表題との大小差をはっきりさせる（以前は16px太字で週見出しと同格だった）。
         ctx.fillStyle = TIER.fame.subtitle;
-        ctx.font = font('small');
-        ctx.fillText('WEEKLY CHAMPIONS', canvas.width / 2, 40 + SPACE.md + 2);
+        ctx.font = headingFont('small');
+        ctx.fillText('WEEKLY CHAMPIONS', cx, 40 + SPACE.md + 2);
 
         if (!fame || fame.length === 0) {
+            drawFrame(ctx, cx - 220, H / 2 - 42, 440, 84, `rgba(${goldRgb}, 0.45)`, {
+                fill: UI.panelFill, radius: 10,
+            });
             ctx.fillStyle = TIER.fame.subtitle;
-            ctx.font = font('sub', true);
-            ctx.fillText('NO CHAMPIONS YET', canvas.width / 2, canvas.height / 2);
+            ctx.font = headingFont('sub', true);
+            ctx.fillText('NO CHAMPIONS YET', cx, H / 2 + 6);
         } else {
             // 週ブロックを2列に並べる。1列だと画面の横半分以上が空くうえ、
             // 表示できる週数も半分になってしまう。
@@ -164,18 +218,14 @@ export const RankingScreens = {
             const blockW = FAME_BLOCK_WIDTH;
             const colGap = SPACE.xl + SPACE.md;
             const totalW = blockW * 2 + colGap;
-            const left = Math.round((canvas.width - totalW) / 2);
+            const left = Math.round((W - totalW) / 2);
 
             const areaTop = 40 + SPACE.md + SPACE.lg + SPACE.sm;
-            const bottom = canvas.height - SPACE.xl;
+            const bottom = H - SPACE.xl;
             const blockH = SPACE.md + lineHeight('body') * 3 + SPACE.md;
             const rowsPerCol = Math.max(1, Math.floor((bottom - areaTop) / blockH));
 
             // 週数が少ないときは上に寄せず、縦に中央へ置く（下だけ大きく空くのを防ぐ）。
-            // 左右の列には同じ数ずつ振り分ける（左が多いときは1つだけ）。以前は中央寄せを
-            // 「左右に半分ずつ」で計算しながら、並べるほうは左の列を rowsPerCol（6週）まで埋めてから
-            // 右へ移っていた。8週だと左6・右2になり、左の列が中央寄せの想定より2週ぶん下へ伸びて
-            // 最後の週が画面の下端で切れた（実機の指摘。12週ちょうどのときだけ両者が一致していた）
             const usedRows = Math.min(rowsPerCol, Math.ceil(fame.length / 2));
             const topY = areaTop + Math.floor(((bottom - areaTop) - usedRows * blockH) / 2);
 
@@ -184,17 +234,31 @@ export const RankingScreens = {
                 const blockLeft = left + colIndex * (blockW + colGap);
                 let y = topY + (i % usedRows) * blockH;
 
+                // 各週ブロックをミニ・タクティカルグラスカードに収める
+                const cardX = blockLeft - 14;
+                const cardY = y - 16;
+                const cardW = blockW + 28;
+                const cardH = blockH - 8;
+                drawFrame(ctx, cardX, cardY, cardW, cardH, `rgba(${goldRgb}, 0.36)`, {
+                    fill: UI.panelFill, radius: 8, lineWidth: 1,
+                });
+                // 週カード上部のゴールドアクセントライン
+                ctx.fillStyle = `rgba(${goldRgb}, 0.14)`;
+                ctx.fillRect(cardX + 4, cardY + 3, cardW - 8, 19);
+                ctx.fillStyle = TIER.fame.title;
+                ctx.fillRect(cardX + 4, cardY + 3, 3, 19);
+
                 // 週の見出しは「ラベル」。行より小さくして、序列を大きさで示す。
                 ctx.textAlign = 'left';
-                ctx.fillStyle = TIER.fame.subtitle;
-                ctx.font = font('small', true);
+                ctx.fillStyle = TIER.fame.title;
+                ctx.font = tabularFont('small', true);
                 ctx.fillText(wk.weekId, blockLeft, y);
                 y += SPACE.md;
 
                 // 3行しかないブロックの中で文字サイズを変えると行送りが混ざり
                 // (18px→26px / 16px→23px)、ブロック全体が歪んで見える。
                 // サイズは揃え、1位の強調は明るさ（クロームの階調）だけで示す。
-                ctx.font = font('body', true);
+                ctx.font = tabularFont('body', true);
                 wk.entries.forEach((e, rank) => {
                     const shade = lerpColor(TIER.fame.rowBright, TIER.fame.rowDim, Math.min(rank / 2, 1));
                     const values = {
@@ -217,10 +281,6 @@ export const RankingScreens = {
             });
         }
 
-        // 走査線は分岐の外で1回だけ。以前は分岐の中と外で二重に掛かっていて、
-        // この画面だけ走査線の濃さが 0.10 ではなく 0.19 相当になっていた。
-        drawScanlines(ctx, canvas.width, canvas.height);
-
         ctx.textAlign = 'center';
         this._drawStartHint(ctx);
         ctx.textAlign = 'left';
@@ -239,25 +299,33 @@ export const RankingScreens = {
         const canvas = this.game.canvas;
         const W = canvas.width;
         const H = canvas.height;
+        const cx = W / 2;
+        const t = Date.now() * 0.001;
         const L = STAGE_SCREEN;
         const stageNo = stageIndex + 1;
         // Brighten the (often dark) stage colour into a legible accent.
         const accent = lerpColor(palette.fill, '#ffffff', 0.55);
+        const accentRgb = hexToRgbString(accent);
 
-        ctx.fillStyle = '#0a0a0a';
-        ctx.fillRect(0, 0, W, H);
+        // タイトルと共通のディープスペース＋面のアクセント光（走査線1パス含む）
+        drawTacticalBg(ctx, W, H, accentRgb, t);
+        drawHeaderWings(ctx, cx, 36, 130, Math.min(480, W * 0.42), accentRgb);
 
         // Title + subtitle
         ctx.textAlign = 'center';
-        ctx.font = font('title', true);
-        this._metallicText(ctx, `STAGE ${stageNo}`, W / 2, 46, accent);
-        ctx.fillStyle = lerpColor(palette.fill, '#ffffff', 0.35);
-        ctx.font = font('small', true);
+        ctx.font = headingFont('title', true);
+        this._metallicText(ctx, `STAGE ${stageNo}`, cx, 46, accent);
+        ctx.fillStyle = lerpColor(palette.fill, '#ffffff', 0.45);
+        ctx.font = headingFont('small', true);
         // 面の名前（ユーザーの指定 2026-11-07）。見出しの下の小さな行に添える（行を足すとシーンの帯 sceneTop 84 に食い込む）
-        ctx.fillText(`${stageTitle(stageIndex)}  ·  THIS WEEK · TOP 5`, W / 2, 70);
+        ctx.fillText(`${stageTitle(stageIndex)}  ·  THIS WEEK · TOP 5`, cx, 70);
 
-        // Scene strip (full width)
-        drawStageScene(ctx, 40, L.sceneTop, W - 80, L.sceneHeight, stageIndex, palette, Date.now());
+        // Scene strip (full width) + 2026 タクティカル額装枠
+        const sceneX = 40;
+        const sceneW = W - 80;
+        drawStageScene(ctx, sceneX, L.sceneTop, sceneW, L.sceneHeight, stageIndex, palette, Date.now());
+        drawFrame(ctx, sceneX, L.sceneTop, sceneW, L.sceneHeight, `rgba(${accentRgb}, 0.55)`, { radius: 6, lineWidth: 1.5 });
+        drawCornerBrackets(ctx, sceneX + 2, L.sceneTop + 2, sceneW - 4, L.sceneHeight - 4, accent, 12);
 
         // 文字の上に霧や雪が乗らないよう、シーン帯の直後（見出しと表の前）に重ねる（本編の「HUD の直前」と同じ関係）。
         this._drawDemoEnvironment(ctx, stageIndex);
@@ -276,36 +344,44 @@ export const RankingScreens = {
             data: global, accent, emptyText: stageData.online ? 'NO RECORDS YET' : 'OFFLINE',
         });
 
-        drawScanlines(ctx, canvas.width, canvas.height);
-
         ctx.textAlign = 'center';
         this._drawStartHint(ctx);
         ctx.textAlign = 'left';
     },
 
-    /** 段（LOCAL / GLOBAL）1つぶん: 見出しの帯と、その下のタイム／スコアの2列。 */
+    /** 段（LOCAL / GLOBAL）1つぶん: タクティカル・グラスパネル＋見出しの帯＋タイム／スコア2列。 */
     _drawStageTier(ctx, headY, o) {
         const W = this.game.canvas.width;
         const L = STAGE_SCREEN;
         const [leftRatio, rightRatio] = L.columnCenters;
         const tableLeft = W * leftRatio - L.columnHalfWidth;
         const tableRight = W * rightRatio + L.columnHalfWidth;
+        const tierRgb = hexToRgbString(o.labelColor);
+
+        // 段全体をグラスパネルで囲う（上下段の境界と画面の統一感を明確にする）
+        const panelX = Math.max(40, Math.round(tableLeft - 28));
+        const panelW = Math.min(W - 80, Math.round(tableRight - tableLeft + 56));
+        const panelY = headY - 18;
+        const panelH = L.headerOffset + L.rowHeight * 5 + 28;
+        drawFrame(ctx, panelX, panelY, panelW, panelH, `rgba(${tierRgb}, 0.45)`, {
+            fill: UI.panelFill, radius: 10, lineWidth: 1.25,
+        });
+        drawCornerBrackets(ctx, panelX + 2, panelY + 2, panelW - 4, panelH - 4, o.labelColor, 10);
 
         // 見出しは中央に置き、左右へ罫を伸ばして段の切れ目にする。
-        // 罫だけ・文字だけのどちらでも「どこからが下段か」が読み取りにくかった。
         ctx.textAlign = 'center';
-        ctx.font = font('small', true);
+        ctx.font = headingFont('small', true);
         ctx.fillStyle = o.labelColor;
         ctx.fillText(o.label, W / 2, headY);
 
         const half = ctx.measureText(o.label).width / 2 + SPACE.md;
-        ctx.strokeStyle = lerpColor(o.labelColor, '#000000', 0.5);
+        ctx.strokeStyle = `rgba(${tierRgb}, 0.42)`;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(tableLeft, headY - 5.5);
-        ctx.lineTo(W / 2 - half, headY - 5.5);
-        ctx.moveTo(W / 2 + half, headY - 5.5);
-        ctx.lineTo(tableRight, headY - 5.5);
+        ctx.moveTo(panelX + 18, headY - 4.5);
+        ctx.lineTo(W / 2 - half, headY - 4.5);
+        ctx.moveTo(W / 2 + half, headY - 4.5);
+        ctx.lineTo(panelX + panelW - 18, headY - 4.5);
         ctx.stroke();
 
         const colHeadY = headY + L.headerOffset;
@@ -318,8 +394,8 @@ export const RankingScreens = {
             topY: colHeadY, accent: o.accent, isTime: false, emptyText: o.emptyText,
         });
 
-        // 2列の間の縦罫。段ごとに引く（1本で通すと段の切れ目を跨いでしまう）
-        ctx.strokeStyle = lerpColor(o.accent, '#000000', 0.75);
+        // 2列の間の縦罫（段ごとに引く）
+        ctx.strokeStyle = `rgba(${hexToRgbString(o.accent)}, 0.25)`;
         ctx.beginPath();
         ctx.moveTo(W / 2, colHeadY - SPACE.md);
         ctx.lineTo(W / 2, colHeadY + L.rowHeight * 5);
@@ -328,10 +404,11 @@ export const RankingScreens = {
 
     _drawStageColumn(ctx, o) {
         const { label, rows, centerX, topY, accent, isTime } = o;
+        const accentRgb = hexToRgbString(accent);
         // Header
         ctx.textAlign = 'center';
         ctx.fillStyle = accent;
-        ctx.font = font('sub', true);
+        ctx.font = headingFont('sub', true);
         ctx.fillText(label, centerX, topY);
 
         const startY = topY + STAGE_SCREEN.rowHeight;
@@ -339,8 +416,8 @@ export const RankingScreens = {
         const left = centerX - STAGE_SCREEN.columnHalfWidth;
         if (rows.length === 0) {
             ctx.textAlign = 'center';
-            ctx.fillStyle = '#666666';
-            ctx.font = font('body');
+            ctx.fillStyle = UI.dim;
+            ctx.font = headingFont('body');
             ctx.fillText(o.emptyText, centerX, startY + 16);
             ctx.textAlign = 'left';
             return;
@@ -353,16 +430,27 @@ export const RankingScreens = {
             const flag = flagEmoji(entry.country);
             const valStr = isTime ? formatClock(entry.timeMs) : String(entry.score).toLocaleString();
 
-            // Rank number in accent, dimmer for lower ranks.
-            ctx.font = font('body', true);
+            // 1位行に極薄ハイライト帯＋交互ストライプ
+            if (i === 0) {
+                ctx.fillStyle = `rgba(${accentRgb}, 0.09)`;
+                ctx.fillRect(left - 8, y - 19, 316, lineH - 4);
+                ctx.fillStyle = UI.gold;
+                ctx.fillRect(left - 8, y - 17, 3, lineH - 8);
+            } else if (i % 2 === 0) {
+                ctx.fillStyle = 'rgba(70, 150, 230, 0.04)';
+                ctx.fillRect(left - 8, y - 19, 316, lineH - 4);
+            }
+
+            // Rank number in accent, dimmer for lower ranks.（数字・名前列は固定幅で揃える）
+            ctx.font = tabularFont('body', true);
             ctx.fillStyle = lerpColor(accent, '#5a5a5a', Math.min(i / 4, 1) * 0.55);
             ctx.fillText(rank + '.', left, y);
             // Name (off-white) + flag
-            ctx.fillStyle = '#EAEAEA';
+            ctx.fillStyle = UI.ink;
             ctx.fillText(name + (flag ? ' ' + flag : ''), left + 30, y);
             // Value, right-aligned within the column
             ctx.textAlign = 'right';
-            ctx.fillStyle = isTime ? '#EAEAEA' : accent;
+            ctx.fillStyle = isTime ? UI.ink : accent;
             ctx.fillText(valStr, left + 300, y);
             ctx.textAlign = 'left';
         });

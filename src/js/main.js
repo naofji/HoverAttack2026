@@ -183,7 +183,8 @@ export const Game = {
     // ==========================================
     init() {
         this.canvas = document.getElementById('gameCanvas');
-        this.ctx = this.canvas.getContext('2d');
+        // メインキャンバスは不透明なので alpha: false を指定し、ブラウザ側の合成コストを下げる
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
         this.canvas.width = CANVAS_WIDTH;
         this.canvas.height = CANVAS_HEIGHT;
 
@@ -245,7 +246,8 @@ export const Game = {
         window.Game = this;
 
         audioManager.playTitleBGM();
-        requestAnimationFrame(this.loop.bind(this));
+        this._boundLoop = this.loop.bind(this);
+        requestAnimationFrame(this._boundLoop);
     },
 
     // ==========================================
@@ -738,12 +740,12 @@ export const Game = {
     // ==========================================
     draw() {
         const ctx = this.ctx;
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
         // 面セレクトはデモ巡回に含めない（タイムアタック専用の単発画面なので、
         // DEMO_SCREEN_DRAWERS の表を通すと位置ドットが付いてアトラクトの一部に見えてしまう）
         if (this.gameState === 'stage_select') {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
             this.screenRenderer.drawStageSelect(ctx);
             return;
         }
@@ -753,6 +755,8 @@ export const Game = {
         // 違いのある1行だけを DEMO_SCREEN_DRAWERS の表に置く。
         const drawDemoScreen = DEMO_SCREEN_DRAWERS[this.gameState];
         if (drawDemoScreen) {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
             drawDemoScreen(this, ctx);
             this.screenRenderer.drawDemoCycleDots(ctx, this._demoCycleIndex(), this._availableDemoStates().length);
             return;
@@ -761,11 +765,14 @@ export const Game = {
         // 設定画面は背後を残して重ねる。プレイ中なら止まった戦場の上、
         // タイトルなら（上の表で描かれた）タイトル画面の上に出る
         if (this.gameState === 'settings' && this.settingsReturnTo !== 'playing') {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
             this.screenRenderer.drawTitleScreen(ctx);
             this.screenRenderer.drawSettings(ctx, this._settingsViewState());
             return;
         }
 
+        // ワールド描画は遠景（または COLOR_CAVE_BG）が画面全体を不透明に塗るため、先頭の黒クリアを省く
         this._drawWorld(ctx);
         // 環境の画面描画（霧の層・降雪）。ワールドの上、HUD の下
         this.env.drawOverlay(ctx);
@@ -830,7 +837,9 @@ export const Game = {
         if (this.carrier) this.carrier.draw(ctx);
         if (this.player) this.player.draw(ctx);
 
-        for (const proj of this.projectiles) proj.draw(ctx);
+        for (const proj of this.projectiles) {
+            if (isInView(proj, this.camera, this.canvas, VIEW_CULL_MARGIN)) proj.draw(ctx);
+        }
         for (const mine of this.landmines) {
             if (!isInView(mine, this.camera, this.canvas, VIEW_CULL_MARGIN)) continue;
             mine.draw(ctx);
@@ -875,7 +884,13 @@ export const Game = {
             }
         }
 
-        for (const bullet of this.enemyBullets) bullet.draw(ctx);
+        for (const bullet of this.enemyBullets) {
+            // 長尺ビーム（レーザー・反射ビーム）は始点が画面外でも線分が画面を横切るのでカリングしない
+            if (bullet.isBaseLaser || bullet.isReflectBeam
+                || isInView(bullet, this.camera, this.canvas, VIEW_CULL_MARGIN)) {
+                bullet.draw(ctx);
+            }
+        }
         if (this.flag) this.flag.draw(ctx);
 
         // 3〜5面の町並み（建物・植物・雪の木・つらら）は機体と弾より手前＝前景。建物に入ると陰に隠れる
@@ -888,7 +903,13 @@ export const Game = {
         }
         // パーティクル（爆発・破片・煙）は町より手前。建物の壁で起きた爆発が建物に隠れないように
         // （町を前景にする前は弾の直後に描いていた。敵より手前になったのはこの移動の副作用）
-        for (const particle of this.particles) particle.draw(ctx);
+        for (const particle of this.particles) {
+            // 広域演出（DestructionFinale 等・maxRadius 持ち）や座標を持たない補助オブジェクト以外は画面外を省く
+            if (particle.x === undefined || particle.maxRadius !== undefined
+                || isInView(particle, this.camera, this.canvas, VIEW_CULL_MARGIN)) {
+                particle.draw(ctx);
+            }
+        }
 
         // 環境のワールド描画（水の塗りと水面）。機体と弾の上、煙幕の下。
         // パーティクルの後に描くのは、水中の爆発や破片にも水の色をかぶせたいから
@@ -1013,7 +1034,7 @@ export const Game = {
         );
 
         this.input.endFrame();
-        requestAnimationFrame(this.loop.bind(this));
+        requestAnimationFrame(this._boundLoop || (this._boundLoop = this.loop.bind(this)));
     }
 };
 

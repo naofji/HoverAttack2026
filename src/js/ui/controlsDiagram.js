@@ -21,7 +21,7 @@
 // 2画面で見た目がずれない。パネル幅は画面ごとに違う（800 / 720）ため、
 // 描き始めの x と使える幅を受け取って内側に収める。
 
-import { UI, font, drawFrame } from './theme.js';
+import { UI, headingFont, tabularFont, drawFrame } from './theme.js';
 import { CONTROLS_ROWS, LEFT_HAND_KEYS, MOUSE_BUTTONS, OFF_MOUSE_KEYS } from './controlsList.js';
 
 /** 群ごとの色。絵と一覧で同じものを使う（食い違うと群が判断できない）。 */
@@ -102,63 +102,131 @@ export function controlsDiagramHeight(scale = 1) {
     return m.headH + Math.max(leftH, rightH);
 }
 
-/** キー1つ。幅を指定したいので theme のキーキャップは使わない。 */
+/** キー1つ。2026年版 立体メカニカル・キートップ（上面グラデ＋底面厚み＋リムハイライト）。 */
 function drawKey(ctx, x, y, w, label, color, m) {
-    drawFrame(ctx, x, y, w, m.key, color, { fill: UI.panelHead, radius: 4 });
+    const h = m.key;
+    const depth = Math.max(2, Math.round(h * 0.11));
+
+    // 外枠＋キートップのベース（既存の drawFrame 契約を保ち、枠ポリライン検出を維持）
+    drawFrame(ctx, x, y, w, h, color, { fill: '#0A172C', radius: 5, lineWidth: 1.25 });
+
+    // キートップ上面の立体グラデーション（内側に 2px 収める）
+    const inX = x + 2;
+    const inY = y + 2;
+    const inW = Math.max(0, w - 4);
+    const inH = Math.max(0, h - 4 - depth);
+    if (inW > 0 && inH > 0) {
+        if (typeof ctx.createLinearGradient === 'function') {
+            const topG = ctx.createLinearGradient(inX, inY, inX, inY + inH);
+            topG.addColorStop(0, 'rgba(42, 92, 152, 0.62)');
+            topG.addColorStop(0.6, 'rgba(18, 42, 78, 0.72)');
+            topG.addColorStop(1, 'rgba(10, 24, 48, 0.85)');
+            ctx.fillStyle = topG;
+        } else {
+            ctx.fillStyle = UI.panelHead;
+        }
+        ctx.fillRect(inX, inY, inW, inH);
+
+        // 下端のキー側面（立体的な厚みシャドウ）
+        ctx.fillStyle = 'rgba(3, 8, 18, 0.78)';
+        ctx.fillRect(inX, inY + inH, inW, depth);
+        // 上面の微細な光沢エッジ
+        ctx.fillStyle = 'rgba(180, 238, 255, 0.24)';
+        ctx.fillRect(inX + 1, inY, Math.max(0, inW - 2), 1);
+    }
+
     ctx.fillStyle = color;
-    ctx.font = font(label.length > 2 ? m.micro : m.body, true);
+    ctx.font = headingFont(label.length > 2 ? m.micro : m.body, true);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, x + w / 2, y + m.key / 2);
+    ctx.fillText(label, x + w / 2, y + (h - depth) / 2 + 0.5);
 }
 
 /**
- * マウス。左右のボタンだけを塗り分けた輪郭。ホイールは使わないので描かない
- * （使わないものを描くと、押すものだと思われる）。
+ * マウス。2026年版 タクティカルマウスシルエット（左右ボタンを淡いアンバーで立体強調）。
+ * ホイールは使わないので描かない（使わないものを描くと、押すものだと思われる）。
  */
 function drawMouse(ctx, x, y, color, m) {
-    drawFrame(ctx, x, y, m.mouseW, m.mouseH, color, { fill: UI.panelFill, radius: Math.round(18 * m.mouseW / MOUSE_W) });
-    // ボタンの区切り。上から 40% までが左右ボタン
-    const split = Math.round(m.mouseH * 0.4);
+    const rad = Math.round(18 * m.mouseW / MOUSE_W);
+    const split = Math.round(m.mouseH * 0.42);
+
+    // 本体フレーム＋立体グラデーション
+    drawFrame(ctx, x, y, m.mouseW, m.mouseH, color, { fill: '#0C172B', radius: rad, lineWidth: 1.5 });
+
+    // 左右ボタン部の淡いアンバーハイライト（操作領域を視覚的に強調）
+    const pad = 3;
+    const btnW = Math.max(0, Math.floor(m.mouseW / 2) - pad - 1);
+    const btnH = Math.max(0, split - pad - 2);
+    if (btnW > 0 && btnH > 0) {
+        ctx.fillStyle = 'rgba(255, 185, 48, 0.14)';
+        ctx.fillRect(x + pad, y + pad, btnW, btnH);
+        ctx.fillRect(x + Math.ceil(m.mouseW / 2) + 1, y + pad, btnW, btnH);
+    }
+
+    // パームレスト部の微細な光学アクセントライン（ホイールではなく装飾ディテール）
+    const palmX = x + Math.round(m.mouseW * 0.28);
+    const palmW = Math.max(2, Math.round(m.mouseW * 0.44));
+    const palmY = y + split + Math.round((m.mouseH - split) * 0.56);
+    ctx.fillStyle = 'rgba(255, 185, 48, 0.22)';
+    ctx.fillRect(palmX, palmY, palmW, 2);
+
+    // ボタンの区切り（上から 42% までが左右ボタン）
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(x + m.mouseW / 2, y);
+    ctx.moveTo(x + m.mouseW / 2, y + 1);
     ctx.lineTo(x + m.mouseW / 2, y + split);
-    ctx.moveTo(x, y + split);
-    ctx.lineTo(x + m.mouseW, y + split);
+    ctx.moveTo(x + 1, y + split);
+    ctx.lineTo(x + m.mouseW - 1, y + split);
     ctx.stroke();
 
     ctx.fillStyle = color;
-    ctx.font = font(m.body, true);
+    ctx.font = headingFont(m.body, true);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     MOUSE_BUTTONS.forEach((b, i) => {
-        ctx.fillText(b.cap, x + m.mouseW / 4 + (i * m.mouseW) / 2, y + split / 2);
+        ctx.fillText(b.cap, x + m.mouseW / 4 + (i * m.mouseW) / 2, y + split / 2 + 1);
     });
 }
 
-/** 説明の1行。キー名だけを群の色にして、絵のどのキーの話かを結びつける。 */
-function drawListLine(ctx, x, y, rowKey, color, m) {
+/** 説明の1行。キー名だけを群の色＋Orbitron にして、絵のどのキーの話かを結びつける（長い説明文は読みやすさ重視）。 */
+function drawListLine(ctx, x, y, rowKey, color, m, rowWidth, stripe) {
     const row = CONTROLS_ROWS.find((r) => r.key === rowKey);
     if (!row) return;
+    if (stripe && rowWidth > 0) {
+        const bh = Math.max(14, Math.min(26, m.listLine - 2));
+        ctx.fillStyle = 'rgba(70, 165, 240, 0.045)';
+        ctx.fillRect(x, y - Math.round(bh / 2), rowWidth, bh);
+    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = font(m.body, true);
+    ctx.font = headingFont(m.body, true);
     ctx.fillStyle = color;
     ctx.fillText(row.key, x, y);
-    ctx.font = font(m.body);
+    ctx.font = tabularFont(m.body);
     ctx.fillStyle = UI.ink;
     ctx.fillText(row.label, x + m.listKeyW, y);
 }
 
-/** 列の見出し。 */
-function drawColumnHead(ctx, x, y, text, color, m) {
+/** 列の見出し＋群色の繊細なアンダーライン。 */
+function drawColumnHead(ctx, x, y, text, color, m, colWidth) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = font(m.body, true);
+    ctx.font = headingFont(m.body, true);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
+    if (colWidth > 0) {
+        const lineW = Math.min(colWidth, Math.round(220 * (m.key / KEY)));
+        if (typeof ctx.createLinearGradient === 'function') {
+            const g = ctx.createLinearGradient(x, 0, x + lineW, 0);
+            g.addColorStop(0, color);
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+        } else {
+            ctx.fillStyle = color;
+        }
+        ctx.fillRect(x, y + Math.round(m.headH * 0.42), lineW, 1.5);
+    }
 }
 
 /**
@@ -178,26 +246,45 @@ export function drawControlsDiagram(ctx, x, y, w, scale = 1) {
     // 下限を置いているのは、幅の半分が狭すぎるパネルでも左の列に被らないため
     const rightX = x + Math.max(Math.round(RIGHT_COL_X * scale), Math.round(w / 2));
     const top = y + m.headH;
+    const leftColW = Math.max(0, rightX - x - 20);
+    const rightColW = Math.max(0, x + w - rightX);
+    const totalH = controlsDiagramHeight(scale);
+
+    // 左右列の中間に繊細な縦セパレータ（幅 [x, x + w] の内側に収める）
+    const sepX = rightX - 14;
+    if (sepX > x && sepX + 1 <= x + w) {
+        if (typeof ctx.createLinearGradient === 'function') {
+            const sepG = ctx.createLinearGradient(0, y, 0, y + totalH);
+            sepG.addColorStop(0, 'rgba(46, 230, 255, 0)');
+            sepG.addColorStop(0.2, 'rgba(46, 230, 255, 0.24)');
+            sepG.addColorStop(0.8, 'rgba(46, 230, 255, 0.24)');
+            sepG.addColorStop(1, 'rgba(46, 230, 255, 0)');
+            ctx.fillStyle = sepG;
+        } else {
+            ctx.fillStyle = 'rgba(46, 230, 255, 0.2)';
+        }
+        ctx.fillRect(sepX, y, 1, totalH - 6);
+    }
 
     // ---- 左の列: キーボード ----
-    drawColumnHead(ctx, x, y, '■ LEFT HAND', DIAGRAM_COLORS.leftHand, m);
+    drawColumnHead(ctx, x, y, '■ LEFT HAND', DIAGRAM_COLORS.leftHand, m, leftColW);
     for (const k of LEFT_HAND_KEYS) {
         drawKey(ctx, x + k.ux * m.pitch, top + k.gy * m.pitch,
             k.w * m.pitch - m.gap, k.cap, DIAGRAM_COLORS.leftHand, m);
     }
     LEFT_LIST.forEach((rowKey, i) => {
-        drawListLine(ctx, x, top + m.listTop + i * m.listLine, rowKey, DIAGRAM_COLORS.leftHand, m);
+        drawListLine(ctx, x, top + m.listTop + i * m.listLine, rowKey, DIAGRAM_COLORS.leftHand, m, leftColW, i % 2 === 0);
     });
 
     // ---- 右の列: マウス ----
-    drawColumnHead(ctx, rightX, y, '■ RIGHT HAND', DIAGRAM_COLORS.rightHand, m);
+    drawColumnHead(ctx, rightX, y, '■ RIGHT HAND', DIAGRAM_COLORS.rightHand, m, rightColW);
     // マウスは列の左端に置く。説明の左端と揃えると、絵と一覧が1つの塊に見える。
     // 縦はキーボードに対して中央（一覧の開始が左右で揃うぶん、上に余白ができる）
     drawMouse(ctx, rightX, top + Math.round((m.clusterH - m.mouseH) / 2), DIAGRAM_COLORS.rightHand, m);
     const rightListTop = top + m.listTop;
     MOUSE_BUTTONS.forEach((b, i) => {
         drawListLine(ctx, rightX, rightListTop + i * m.listLine,
-            b.rowKey, DIAGRAM_COLORS.rightHand, m);
+            b.rowKey, DIAGRAM_COLORS.rightHand, m, rightColW, i % 2 === 0);
     });
 
     // ---- 右の列の続き: どちらの手でもないキー ----
@@ -206,16 +293,16 @@ export function drawControlsDiagram(ctx, x, y, w, scale = 1) {
     const offTop = rightListTop + MOUSE_BUTTONS.length * m.listLine + m.offGap;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = font(m.micro, true);
+    ctx.font = headingFont(m.micro, true);
     ctx.fillStyle = DIAGRAM_COLORS.offMouse;
     ctx.fillText('□ OFF-MOUSE — TAKE YOUR HAND OFF', rightX, offTop);
     OFF_MOUSE_KEYS.forEach((rowKey, i) => {
         drawListLine(ctx, rightX, offTop + m.offHead + i * m.listLine,
-            rowKey, DIAGRAM_COLORS.offMouse, m);
+            rowKey, DIAGRAM_COLORS.offMouse, m, rightColW, i % 2 === 0);
     });
 
     ctx.restore();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    return controlsDiagramHeight(scale);
+    return totalH;
 }

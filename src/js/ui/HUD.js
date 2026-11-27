@@ -67,6 +67,28 @@ export function carrierArrowScreenPos(game) {
 export class HUD {
     constructor(game) {
         this.game = game;
+        this._gradCtx = null;
+        this._gradW = 0;
+        this._bgGrad = null;
+        this._sepGrad = null;
+    }
+
+    _ensureBarGradients(ctx, w) {
+        if (this._gradCtx === ctx && this._gradW === w) return;
+        this._gradCtx = ctx;
+        this._gradW = w;
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, HUD_TOP_HEIGHT);
+        bgGrad.addColorStop(0, 'rgba(9, 17, 34, 0.94)');
+        bgGrad.addColorStop(0.85, 'rgba(6, 12, 24, 0.88)');
+        bgGrad.addColorStop(1, 'rgba(4, 9, 18, 0.94)');
+        this._bgGrad = bgGrad;
+
+        const sepGrad = ctx.createLinearGradient(0, 0, w, 0);
+        sepGrad.addColorStop(0, 'rgba(46, 230, 255, 0.12)');
+        sepGrad.addColorStop(0.25, 'rgba(46, 230, 255, 0.50)');
+        sepGrad.addColorStop(0.75, 'rgba(46, 230, 255, 0.50)');
+        sepGrad.addColorStop(1, 'rgba(46, 230, 255, 0.12)');
+        this._sepGrad = sepGrad;
     }
 
     draw(ctx) {
@@ -80,11 +102,8 @@ export class HUD {
 
         // ====== Background（2020年代タクティカル・グラス帯） ======
         if (typeof ctx.createLinearGradient === 'function') {
-            const bgGrad = ctx.createLinearGradient(0, 0, 0, HUD_TOP_HEIGHT);
-            bgGrad.addColorStop(0, 'rgba(9, 17, 34, 0.94)');
-            bgGrad.addColorStop(0.85, 'rgba(6, 12, 24, 0.88)');
-            bgGrad.addColorStop(1, 'rgba(4, 9, 18, 0.94)');
-            ctx.fillStyle = bgGrad;
+            this._ensureBarGradients(ctx, w);
+            ctx.fillStyle = this._bgGrad;
         } else {
             ctx.fillStyle = HUD_BG_COLOR;
         }
@@ -114,12 +133,7 @@ export class HUD {
 
         // Separator line（シアン発光トリム）
         if (typeof ctx.createLinearGradient === 'function') {
-            const sepGrad = ctx.createLinearGradient(0, 0, w, 0);
-            sepGrad.addColorStop(0, 'rgba(46, 230, 255, 0.12)');
-            sepGrad.addColorStop(0.25, 'rgba(46, 230, 255, 0.50)');
-            sepGrad.addColorStop(0.75, 'rgba(46, 230, 255, 0.50)');
-            sepGrad.addColorStop(1, 'rgba(46, 230, 255, 0.12)');
-            ctx.strokeStyle = sepGrad;
+            ctx.strokeStyle = this._sepGrad;
         } else {
             ctx.strokeStyle = '#2EE6FF';
         }
@@ -155,16 +169,18 @@ export class HUD {
         ctx.rotate(pos.angle);
         // ミニマップより上の面に描くため、不透明のままだと下のミニマップを
         // 塗りつぶす。restore() で自動的に元へ戻るのでここで薄くする。
+        // shadowBlur は毎フレームのブラーコストが高いため、太い半透明縁で光彩を代替する。
         ctx.globalAlpha = CARRIER_ARROW_ALPHA;
-        ctx.shadowColor = '#FFB930';
-        ctx.shadowBlur = 10;
-        ctx.fillStyle = '#FFFF00';
         ctx.beginPath();
         ctx.moveTo( 12,  0);   // Tip
         ctx.lineTo( -8,  9);   // Bottom left
         ctx.lineTo( -3,  0);   // Inner indent
         ctx.lineTo( -8, -9);   // Top left
         ctx.closePath();
+        ctx.strokeStyle = 'rgba(255, 185, 48, 0.42)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.fillStyle = '#FFFF00';
         ctx.fill();
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 1;

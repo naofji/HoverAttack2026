@@ -455,15 +455,46 @@ export function extractBuildingLights(spec, cw, ch) {
     return out;
 }
 
+// 建物の窓灯り・信号灯の動的ライト用スプライトキャッシュ（ブラウザ環境のみ作成）。
+// 町並みでライトが多数並ぶ場面でも、毎フレームの createRadialGradient 生成をゼロにする。
+const BUILDING_LIGHT_PX = 32;
+let buildingLightSprites = null;
+
+function getBuildingLightSprite(mode) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    if (!buildingLightSprites) {
+        const make = (stops) => {
+            const cv = document.createElement('canvas');
+            cv.width = BUILDING_LIGHT_PX;
+            cv.height = BUILDING_LIGHT_PX;
+            const g = cv.getContext('2d');
+            if (!g || typeof g.createRadialGradient !== 'function') return null;
+            const half = BUILDING_LIGHT_PX / 2;
+            const grad = g.createRadialGradient(half, half, 0.5, half, half, half);
+            for (const [o, col] of stops) grad.addColorStop(o, col);
+            g.fillStyle = grad;
+            g.fillRect(0, 0, BUILDING_LIGHT_PX, BUILDING_LIGHT_PX);
+            return cv;
+        };
+        buildingLightSprites = {
+            signal: make([[0, 'rgba(110, 255, 195, 0.42)'], [0.5, 'rgba(40, 210, 130, 0.16)'], [1, 'rgba(20, 150, 90, 0)']]),
+            warm: make([[0, 'rgba(255, 200, 110, 0.34)'], [0.5, 'rgba(220, 115, 35, 0.14)'], [1, 'rgba(180, 70, 15, 0)']]),
+        };
+    }
+    return mode === 'signal' ? buildingLightSprites.signal : buildingLightSprites.warm;
+}
+
 /**
  * 建物上の生きているライト点を微細に揺らめかせて描く（Town.draw から呼ぶ）。
- * テスト契約（fillRect カウント等）に干渉しないよう arc + fill のみで描画する。
+ * ブラウザ環境ではキャッシュ済みスプライトを drawImage で描き、Node 環境では arc + fill にフォールバックする。
  */
 export function drawBuildingLights(ctx, b, shakeX, tick) {
     if (!b.lights || b.lights.length === 0) return;
-    if (typeof ctx.createRadialGradient !== 'function' || typeof ctx.arc !== 'function') return;
+    const canSprite = typeof ctx.drawImage === 'function' && getBuildingLightSprite('warm') !== null;
+    if (!canSprite && (typeof ctx.createRadialGradient !== 'function' || typeof ctx.arc !== 'function')) return;
 
     const prevComp = ctx.globalCompositeOperation;
+    const prevAlpha = ctx.globalAlpha;
     ctx.globalCompositeOperation = 'lighter';
     for (const lt of b.lights) {
         if (!b.cells[lt.k]) continue;   // 壊れたかけらの明かりは消える
@@ -473,6 +504,12 @@ export function drawBuildingLights(ctx, b, shakeX, tick) {
             ? (0.35 + 0.65 * Math.max(0, Math.sin(tick * 0.08 + lt.phase)))
             : (0.68 + 0.32 * Math.sin(tick * 0.05 + lt.phase));
         const a = b.alpha * pulse;
+        if (canSprite) {
+            const sprite = getBuildingLightSprite(lt.mode);
+            ctx.globalAlpha = a;
+            ctx.drawImage(sprite, wx - lt.r, wy - lt.r, lt.r * 2, lt.r * 2);
+            continue;
+        }
         const g = ctx.createRadialGradient(wx, wy, 0.4, wx, wy, lt.r);
         if (lt.mode === 'signal') {
             g.addColorStop(0, `rgba(110, 255, 195, ${0.42 * a})`);
@@ -488,5 +525,6 @@ export function drawBuildingLights(ctx, b, shakeX, tick) {
         ctx.arc(wx, wy, lt.r, 0, Math.PI * 2);
         ctx.fill();
     }
+    ctx.globalAlpha = prevAlpha;
     ctx.globalCompositeOperation = prevComp;
 }

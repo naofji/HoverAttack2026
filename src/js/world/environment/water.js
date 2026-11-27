@@ -27,6 +27,8 @@ const WATER_DEEP_FILL = 'rgba(18, 96, 166, 0.20)';
 // 2026年版 液面からの距離（px）に応じた表層〜中層の青みグラデーション（8px 刻み×10段＝80px）。
 // 液面近くは澄んだアクアブルーで、液面から遠ざかるに従って青みが薄くなり WATER_DEEP_FILL へ溶け込む。
 const WATER_GRADIENT_DEPTH = 80;
+// 水面を覆う浮島やオーバーハングが画面端まで伸びていても途切れないよう、基準液面の伝播だけ左右に余白を取る。
+const GRADIENT_LOOKUP_PAD_COLS = 24;
 const WATER_SURFACE_BANDS = [
     { d0: 0,  d1: 8,  color: 'rgba(42, 198, 244, 0.29)' },
     { d0: 8,  d1: 16, color: 'rgba(38, 186, 236, 0.25)' },
@@ -39,6 +41,9 @@ const WATER_SURFACE_BANDS = [
     { d0: 64, d1: 72, color: 'rgba(19, 106, 174, 0.035)' },
     { d0: 72, d1: 80, color: 'rgba(18, 98, 166, 0.018)' },
 ];
+// 水面直下の繊細な透光シマー帯（水面線の shadowBlur ガウシアンぼかしの代わりに軽量に輝きを補う）
+const WATER_SURFACE_SHIMMER = { d0: 0.0, d1: 3.2, color: 'rgba(150, 246, 255, 0.28)' };
+const WATER_GRADIENT_PASSES = [...WATER_SURFACE_BANDS, WATER_SURFACE_SHIMMER];
 
 /** 水面の x での上下。基本の sin に、近くの波紋の分を足す。 */
 export function surfaceOffset(x, t, ripples) {
@@ -232,9 +237,105 @@ export function createWaterRenderer(env) {
     // 見た目が変わるかを描画側で推測していた。液面の平均が遠くまで動く形などを取りこぼし、
     // 古い塗りの不具合が3回出たので、変わったかどうかは焼いた値の前後で map 側が決める
     // （rebuildWaterCache の paintTopY の説明）
+    let waterVersion = 1;
     const syncWithMap = () => {
         const cells = map.takeWaterRepaintCells();
-        if (cells.length > 0) repaint(cells);
+        if (cells.length > 0) {
+            repaint(cells);
+            waterVersion++;
+        }
+    };
+
+    // 泡のマスの真下の水面には線を引かず、グラデーションの起点にもしない。泡は水として塗っているので、
+    // その下の水面は流れ落ちる水の途中で、線を引くと泡の柱の途中に横線が入る（種別は水面のまま）
+    const lineAt = (r, c) => map.isWaterSurface(r, c) && !map.isWaterFoam(r - 1, c);
+
+    // 表層グラデーション用の基準液面グリッド（毎フレームのアロケーションを避けるため使い回す）。
+    // 水面セグメントの真下だけ塗ると、水面の高さに岩（浮島・オーバーハング）がある列でグラデーションが
+    // すっぽり抜けて垂直の縦縞になる。水面セルの avgY を水セルの繋がり（4近傍）に沿って横・下へ
+    // 伝播させて各セルに唯一の基準液面を割り当てることで、浮島・沈んだ岩・オーバーハングのすべてで
+    // 二重塗りなく水平一直線に揃い、岩壁や乾いた空洞で隔てた別池には漏れない。
+    // drawBehindTerrain と drawOverWorld は同一フレーム・同一カメラで連続して呼ばれるため、
+    // (camX, camY, waterVersion) が一致していれば直前の結果をそのまま再利用して BFS 回数を半減する。
+    let refGrid = new Int16Array(0);
+    let bfsQueue = new Int32Array(0);
+    let segVisited = new Uint8Array(0);
+    let cachedGrid = null;
+    let cachedCamX = NaN;
+    let cachedCamY = NaN;
+    let cachedVersion = -1;
+
+    const buildSurfaceRefGrid = (camX, camY) => {
+        if (cachedGrid && cachedCamX === camX && cachedCamY === camY && cachedVersion === waterVersion) {
+            return cachedGrid;
+        }
+        const startCol = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
+        const endCol = Math.min(map.cols - 1, Math.ceil((camX + CANVAS_WIDTH) / TILE_SIZE) + 1);
+        const startRow = Math.max(0, Math.floor((camY - 16) / TILE_SIZE));
+        const endRow = Math.min(map.rows - 1, Math.ceil((camY + CANVAS_HEIGHT + 16) / TILE_SIZE));
+
+        const gradStartCol = Math.max(0, startCol - GRADIENT_LOOKUP_PAD_COLS);
+        const gradEndCol = Math.min(map.cols - 1, endCol + GRADIENT_LOOKUP_PAD_COLS);
+        const gradStartRow = Math.max(0, Math.floor((camY - WATER_GRADIENT_DEPTH - 16) / TILE_SIZE));
+        const gradEndRow = Math.min(map.rows - 1, endRow + Math.ceil(WATER_GRADIENT_DEPTH / TILE_SIZE));
+
+        const gridCols = gradEndCol - gradStartCol + 1;
+        const gridRows = gradEndRow - gradStartRow + 1;
+        const n = gridCols * gridRows;
+        if (refGrid.length < n) {
+            refGrid = new Int16Array(n);
+            bfsQueue = new Int32Array(n);
+        }
+        refGrid.fill(-1, 0, n);
+
+        let head = 0;
+        let tail = 0;
+        for (let r = gradStartRow; r <= gradEndRow; r++) {
+            const rowOff = (r - gradStartRow) * gridCols;
+            for (let c = gradStartCol; c <= gradEndCol; c++) {
+                if (!lineAt(r, c)) continue;
+                const avgY = map.getSurfaceY(r, c);
+                if (avgY < 0 || r * TILE_SIZE >= avgY + WATER_GRADIENT_DEPTH) continue;
+                const idx = rowOff + (c - gradStartCol);
+                refGrid[idx] = avgY;
+                bfsQueue[tail++] = idx;
+            }
+        }
+
+        // 水セルどうしの4近傍で基準液面を伝播する。グラデーションが届く深さ（WATER_GRADIENT_DEPTH）を
+        // 超えた行には広げないため、深い湖底まで無駄に走査せず、水面下の別室（岩で密閉）にも漏れない。
+        while (head < tail) {
+            const idx = bfsQueue[head++];
+            const avgY = refGrid[idx];
+            const lr = (idx / gridCols) | 0;
+            const lc = idx - lr * gridCols;
+            const r = gradStartRow + lr;
+            const c = gradStartCol + lc;
+
+            const tryPush = (nlr, nlc, nr, nc) => {
+                const nIdx = nlr * gridCols + nlc;
+                if (refGrid[nIdx] >= 0) return;
+                if (nr * TILE_SIZE >= avgY + WATER_GRADIENT_DEPTH || (nr + 1) * TILE_SIZE <= avgY) return;
+                if (map.getWaterPaintTopY(nr, nc) < 0) return;
+                refGrid[nIdx] = avgY;
+                bfsQueue[tail++] = nIdx;
+            };
+
+            if (lc > 0) tryPush(lr, lc - 1, r, c - 1);
+            if (lc + 1 < gridCols) tryPush(lr, lc + 1, r, c + 1);
+            if (lr + 1 < gridRows) tryPush(lr + 1, lc, r + 1, c);
+            if (lr > 0) tryPush(lr - 1, lc, r - 1, c);
+        }
+
+        cachedCamX = camX;
+        cachedCamY = camY;
+        cachedVersion = waterVersion;
+        cachedGrid = {
+            startCol, endCol, startRow, endRow,
+            gradStartCol, gradStartRow, gridCols, gridRows,
+            hasAny: tail > 0,
+        };
+        return cachedGrid;
     };
 
     const renderer = {
@@ -347,6 +448,7 @@ export function createWaterRenderer(env) {
             // ブロックが破壊されて空間になったので、下層水および前景水キャッシュを必ず消去する
             bctx.clearRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
             cctx.clearRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            waterVersion++;
         },
         drawBehindTerrain(ctx, camX, camY) {
             syncWithMap();
@@ -355,6 +457,55 @@ export function createWaterRenderer(env) {
             const sw = Math.min(CANVAS_WIDTH, map.width - sx);
             const sh = Math.min(CANVAS_HEIGHT, map.height - sy);
             if (sw > 0 && sh > 0) ctx.drawImage(behindCache, sx, sy, sw, sh, sx, sy, sw, sh);
+
+            // 水際の岩は面取り（bevel）の角から背後の水が覗く。behindCache 単色だけだと表層グラデーション
+            // との境目で角の隙間が少し暗く浮くため、岩の背後にも同じ深さ帯を液面から下だけ敷いておく
+            // （直後の map.draw が岩の本体を不透明に上書きするので、面取りの隙間だけに効く）。
+            const grid = buildSurfaceRefGrid(camX, camY);
+            if (!grid.hasAny) return;
+            const { startCol, endCol, startRow, endRow, gradStartCol, gradStartRow, gridCols, gridRows } = grid;
+            const viewTop = camY;
+            const viewBottom = camY + CANVAS_HEIGHT;
+            const borderRocks = [];
+            for (let r = startRow; r <= endRow; r++) {
+                const lr = r - gradStartRow;
+                for (let c = startCol; c <= endCol; c++) {
+                    if (!map.isSolid(r, c)) continue;
+                    const backdropTop = waterBackdropTopY(map, r, c);
+                    if (backdropTop < 0) continue;
+                    // 8近傍の水セルが持つ基準液面のうち最も高い（値が小さい）ものを拾う
+                    let bestY = Infinity;
+                    const lc = c - gradStartCol;
+                    for (let dr = -1; dr <= 1; dr++) {
+                        const nlr = lr + dr;
+                        if (nlr < 0 || nlr >= gridRows) continue;
+                        const rowOff = nlr * gridCols;
+                        for (let dc = -1; dc <= 1; dc++) {
+                            if (dr === 0 && dc === 0) continue;
+                            const nlc = lc + dc;
+                            if (nlc < 0 || nlc >= gridCols) continue;
+                            const y = refGrid[rowOff + nlc];
+                            if (y >= 0 && y < bestY) bestY = y;
+                        }
+                    }
+                    if (bestY < Infinity && backdropTop < bestY + WATER_GRADIENT_DEPTH) {
+                        borderRocks.push({ r, c, top: backdropTop, avgY: bestY });
+                    }
+                }
+            }
+            if (borderRocks.length === 0) return;
+
+            for (const band of WATER_GRADIENT_PASSES) {
+                ctx.fillStyle = band.color;
+                for (const rk of borderRocks) {
+                    const yTop = rk.avgY + band.d0;
+                    const yBot = rk.avgY + band.d1;
+                    const ry0 = Math.max(yTop, rk.top);
+                    const ry1 = Math.min(yBot, (rk.r + 1) * TILE_SIZE);
+                    if (ry1 <= ry0 || ry1 <= viewTop || ry0 >= viewBottom) continue;
+                    ctx.fillRect(rk.c * TILE_SIZE, ry0, TILE_SIZE, ry1 - ry0);
+                }
+            }
         },
         drawOverWorld(ctx, camX, camY) {
             syncWithMap();
@@ -364,46 +515,42 @@ export function createWaterRenderer(env) {
             const sh = Math.min(CANVAS_HEIGHT, map.height - sy);
             if (sw > 0 && sh > 0) ctx.drawImage(cache, sx, sy, sw, sh, sx, sy, sw, sh);
 
-            // 画面内の水面セグメントを集める。waterKind が水面のあいだ横へ伸ばすだけ。
-            // 液面（平均水位）は waterSurfaceY に焼いてあるので計算し直さない。
-            // 水面が画面上端のすぐ外へスクロールアウトしても表層グラデーションが途切れないよう、
-            // 収集開始行だけ WATER_GRADIENT_DEPTH ぶん上へ広げる。
-            const startCol = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
-            const endCol = Math.min(map.cols - 1, Math.ceil((camX + CANVAS_WIDTH) / TILE_SIZE) + 1);
-            const startRow = Math.max(0, Math.floor((camY - 16) / TILE_SIZE));
-            const gradStartRow = Math.max(0, Math.floor((camY - WATER_GRADIENT_DEPTH - 16) / TILE_SIZE));
-            const endRow = Math.min(map.rows - 1, Math.ceil((camY + CANVAS_HEIGHT + 16) / TILE_SIZE));
+            // 基準液面グリッドを組み立てる。水面が画面上端のすぐ外へスクロールアウトしても、
+            // また水面を覆う岩（浮島・オーバーハング）が画面端まで伸びていても途切れないよう
+            // 上方向と左右に余白を取って水セル伝いに伝播する。
+            const grid = buildSurfaceRefGrid(camX, camY);
+            const { startCol, endCol, startRow, endRow, gradStartCol, gradStartRow, gridCols } = grid;
 
-            // 泡のマスの真下の水面には線を引かない。泡は水として塗っているので、その下の水面は
-            // 流れ落ちる水の途中で、線を引くと泡の柱の途中に横線が入る（種別は水面のまま）
-            const lineAt = (r, c) => map.isWaterSurface(r, c) && !map.isWaterFoam(r - 1, c);
+            // 画面内の水面セグメントを集める（水面の波線とコースティクスは空気に面した水面のみ）。
             const segments = [];
-            const visited = new Set();
-            for (let r = gradStartRow; r <= endRow; r++) {
+            const visCols = endCol - startCol + 1;
+            const visRows = endRow - startRow + 1;
+            const visN = visCols * visRows;
+            if (segVisited.length < visN) segVisited = new Uint8Array(visN);
+            segVisited.fill(0, 0, visN);
+            for (let r = startRow; r <= endRow; r++) {
+                const vRowOff = (r - startRow) * visCols;
                 for (let c = startCol; c <= endCol; c++) {
-                    if (visited.has(r * map.cols + c)) continue;
+                    if (segVisited[vRowOff + (c - startCol)]) continue;
                     if (!lineAt(r, c)) continue;
                     let c0 = c;
                     while (c0 - 1 >= 0 && lineAt(r, c0 - 1)) c0--;
                     let c1 = c;
                     while (c1 + 1 < map.cols && lineAt(r, c1 + 1)) c1++;
-                    for (let cc = c0; cc <= c1; cc++) visited.add(r * map.cols + cc);
+                    const m0 = Math.max(startCol, c0);
+                    const m1 = Math.min(endCol, c1);
+                    for (let cc = m0; cc <= m1; cc++) segVisited[vRowOff + (cc - startCol)] = 1;
                     segments.push({ r, c0, c1 });
                 }
             }
 
-            // 各セグメントを平均水位で水平に描く（2020年代: 水面グロー＋コースティクス）
-            // テスト用の簡易モック ctx（save 未実装・水面パス数を moveTo で計測）にも配慮し、
-            // 水面パス自体は1本のまま shadowBlur で光彩を与え、グラデーション＆コースティクスは fillRect で重ねる。
-            const prevShadowBlur = ctx.shadowBlur;
-            const prevShadowColor = ctx.shadowColor;
-            ctx.shadowColor = '#3CE8FF';
-            ctx.shadowBlur = 7;
+            // 各セグメントを平均水位で水平に描く。
+            // 画面横断の折れ線への shadowBlur はガウシアンぼかしの負荷が大きいため使わず、
+            // 1本のシャープな波線＋直下の透光シマー帯（WATER_SURFACE_SHIMMER）で軽く光彩を表現する。
             ctx.strokeStyle = WATER_SURFACE_COLOR;
             ctx.lineWidth = WATER_SURFACE_LINE_WIDTH;
             ctx.beginPath();
             for (const seg of segments) {
-                if (seg.r < startRow) continue;
                 const avgY = map.getSurfaceY(seg.r, seg.c0);
                 const x0 = seg.c0 * TILE_SIZE;
                 const x1 = (seg.c1 + 1) * TILE_SIZE;
@@ -413,65 +560,70 @@ export function createWaterRenderer(env) {
                 }
             }
             ctx.stroke();
-            ctx.shadowBlur = prevShadowBlur || 0;
-            ctx.shadowColor = prevShadowColor || 'transparent';
 
-            // 2026年版 液面基準の滑らかな透明感グラデーション＆多層コースティクス（fillRect のみで描画契約厳守）
-            // 液面近くは澄んだアクアブルーで、液面から遠ざかるに従って青みが薄くなり透明（WATER_DEEP_FILL）へ溶け込む。
-            // 水中に沈んだ陸地（岩）を挟んでも同じ水深は水平一直線に揃い、乾いた空気の空洞を挟んだ下の別池だけ遮断する。
-            const viewTop = camY;
-            const viewBottom = camY + CANVAS_HEIGHT;
+            // 2026年版 液面基準の滑らかな透明感グラデーション（fillRect のみで描画契約厳守）。
+            // 画面内に現れる基準液面 avgY ごと・バンドごとに、同じ基準液面を持つ水セルを水平連続ランで
+            // 1回だけ塗る。浮島（水面を覆う岩）や沈んだ岩を挟んでも同じ水深が水平一直線に揃う。
+            if (grid.hasAny) {
+                const viewTop = camY;
+                const viewBottom = camY + CANVAS_HEIGHT;
+                const uniqueAvgYs = [];
+                for (let r = startRow; r <= endRow; r++) {
+                    const rowOff = (r - gradStartRow) * gridCols;
+                    for (let c = startCol; c <= endCol; c++) {
+                        const y = refGrid[rowOff + (c - gradStartCol)];
+                        if (y >= 0 && !uniqueAvgYs.includes(y)) uniqueAvgYs.push(y);
+                    }
+                }
+
+                for (const band of WATER_GRADIENT_PASSES) {
+                    ctx.fillStyle = band.color;
+                    for (const avgY of uniqueAvgYs) {
+                        const yTop = avgY + band.d0;
+                        const yBot = avgY + band.d1;
+                        if (yBot <= yTop || yBot <= viewTop || yTop >= viewBottom) continue;
+                        const r0 = Math.max(startRow, Math.floor(yTop / TILE_SIZE));
+                        const r1 = Math.min(endRow, Math.floor((yBot - 0.001) / TILE_SIZE));
+                        for (let r = r0; r <= r1; r++) {
+                            const ry0 = Math.max(yTop, r * TILE_SIZE);
+                            const ry1 = Math.min(yBot, (r + 1) * TILE_SIZE);
+                            if (ry1 <= ry0 || ry1 <= viewTop || ry0 >= viewBottom) continue;
+                            const rowOff = (r - gradStartRow) * gridCols;
+                            let runStart = -1;
+                            let runTop = 0;
+                            for (let c = startCol; c <= endCol + 1; c++) {
+                                let top = -1;
+                                if (c <= endCol && refGrid[rowOff + (c - gradStartCol)] === avgY) {
+                                    const paintTop = map.getWaterPaintTopY(r, c);
+                                    if (paintTop >= 0) {
+                                        const t = Math.max(ry0, paintTop);
+                                        if (t < ry1) top = t;
+                                    }
+                                }
+                                if (top >= 0) {
+                                    if (runStart < 0) {
+                                        runStart = c;
+                                        runTop = top;
+                                    } else if (top !== runTop) {
+                                        ctx.fillRect(runStart * TILE_SIZE, runTop, (c - runStart) * TILE_SIZE, ry1 - runTop);
+                                        runStart = c;
+                                        runTop = top;
+                                    }
+                                } else if (runStart >= 0) {
+                                    ctx.fillRect(runStart * TILE_SIZE, runTop, (c - runStart) * TILE_SIZE, ry1 - runTop);
+                                    runStart = -1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // コースティクス（開いた水面の直下のみ揺らぐ光網）
             for (const seg of segments) {
                 const avgY = map.getSurfaceY(seg.r, seg.c0);
                 const x0 = seg.c0 * TILE_SIZE;
                 const x1 = (seg.c1 + 1) * TILE_SIZE;
-                const widthCols = seg.c1 - seg.c0 + 1;
-                // 空気の空洞（水でも岩でもないセル）を挟むまでは同じ水塊の深さ帯として継続する
-                const open = new Uint8Array(widthCols);
-                open.fill(1);
-                let scanRow = Math.max(0, Math.floor(avgY / TILE_SIZE));
-
-                const fillDepthBand = (yTop, yBot, color) => {
-                    if (yBot <= yTop) return;
-                    const r0 = Math.max(0, Math.floor(yTop / TILE_SIZE));
-                    const r1 = Math.min(map.rows - 1, Math.floor((yBot - 0.001) / TILE_SIZE));
-                    ctx.fillStyle = color;
-                    for (let r = r0; r <= r1; r++) {
-                        while (scanRow < r) {
-                            for (let idx = 0; idx < widthCols; idx++) {
-                                if (!open[idx]) continue;
-                                const c = seg.c0 + idx;
-                                if (map.getWaterPaintTopY(scanRow, c) < 0 && !map.isSolid(scanRow, c)) open[idx] = 0;
-                            }
-                            scanRow++;
-                        }
-                        const ry0 = Math.max(yTop, r * TILE_SIZE);
-                        const ry1 = Math.min(yBot, (r + 1) * TILE_SIZE);
-                        if (ry1 <= viewTop || ry0 >= viewBottom) continue;
-                        const h = ry1 - ry0;
-                        if (h <= 0) continue;
-                        let runStart = -1;
-                        for (let idx = 0; idx <= widthCols; idx++) {
-                            const c = seg.c0 + idx;
-                            const ok = idx < widthCols && open[idx] && map.getWaterPaintTopY(r, c) >= 0;
-                            if (ok && runStart < 0) {
-                                runStart = c;
-                            } else if (!ok && runStart >= 0) {
-                                ctx.fillRect(runStart * TILE_SIZE, ry0, (c - runStart) * TILE_SIZE, h);
-                                runStart = -1;
-                            }
-                        }
-                    }
-                };
-
-                // 0) 液面から遠ざかるほど青みが薄くなり透明に近づく 10 段階グラデーション
-                for (const band of WATER_SURFACE_BANDS) {
-                    fillDepthBand(avgY + band.d0, avgY + band.d1, band.color);
-                }
-                // 水面直下の繊細な透光シマー帯
-                fillDepthBand(avgY + 0.5, avgY + 2.8, 'rgba(160, 248, 255, 0.22)');
-
-                if (seg.r < startRow) continue;
 
                 // 1) 表層コースティクス（波と同期して揺らぐシアン光網・水セル内のみ）
                 ctx.fillStyle = 'rgba(180, 250, 255, 0.28)';

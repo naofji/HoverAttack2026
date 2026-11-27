@@ -782,3 +782,123 @@ test('液面から遠ざかるに従って表層グラデーションの青み�
   const underRock = bands.filter((b) => b.y >= 3 * TILE_SIZE && b.y < 4 * TILE_SIZE);
   assert.ok(underRock.length > 0 && underRock.every((b) => b.w === 10 * TILE_SIZE), '沈んだ岩の下が分断されて縦縞になっている');
 });
+
+test('岩が水面を覆う（浮島・オーバーハング）場合でも真下のグラデーションが水平に揃い縦縞にならない', async () => {
+  // 実機のスクリーンショットの指摘: 水面の行に岩が浮いていると、その列は水面セグメントに
+  // 含まれないため真下の表層グラデーションが抜け、隣の開いた水面列との間に垂直の縦縞が出た。
+  const map = makeWaterMap(`
+    ............
+    .88###8##88.
+    .8888888888.
+    .8888888888.
+    .8888888888.
+    .8888888888.
+    ############
+  `);
+  const { renderer } = await rendererWithTops(map);
+  const ctx = makeFakeCtx();
+  renderer.drawOverWorld(ctx, 0, 0);
+
+  const bands = [];
+  for (const call of ctx.calls) {
+    if (call.name !== 'fillRect') continue;
+    const [x, y, w, h] = call.args;
+    if (h < 4) continue;
+    bands.push({ x, y, w, h });
+  }
+
+  // 行2（浮島の真下）は全幅 10 タイル（列1..10）が一繋がりで塗られ、二重塗りも無い
+  const row2 = bands.filter((b) => b.y >= 2 * TILE_SIZE && b.y < 3 * TILE_SIZE);
+  assert.equal(row2.length, 2, `行2は 8px 刻みの 2 段が各1回ずつ描かれるはず (${row2.length})`);
+  for (const b of row2) {
+    assert.equal(b.x, 1 * TILE_SIZE);
+    assert.equal(b.w, 10 * TILE_SIZE, '浮島の真下が抜けて縦縞になっている');
+  }
+});
+
+test('厚い浮島（水面から2段ぶん岩）の下でも、グラデーション深さ内の水は水平に揃う', async () => {
+  const map = makeWaterMap(`
+    ............
+    .88####8888.
+    .88####8888.
+    .8888888888.
+    .8888888888.
+    ############
+  `);
+  const { renderer } = await rendererWithTops(map);
+  const ctx = makeFakeCtx();
+  renderer.drawOverWorld(ctx, 0, 0);
+
+  const row3 = ctx.calls
+    .filter((c) => c.name === 'fillRect' && c.args[3] >= 4 && c.args[1] >= 3 * TILE_SIZE && c.args[1] < 4 * TILE_SIZE)
+    .map((c) => ({ x: c.args[0], y: c.args[1], w: c.args[2] }));
+  assert.equal(row3.length, 2, '行3（深さ32〜48px）に 2 段のグラデーションが描かれるはず');
+  for (const b of row3) {
+    assert.equal(b.x, 1 * TILE_SIZE);
+    assert.equal(b.w, 10 * TILE_SIZE);
+  }
+});
+
+test('岩壁で隔てた高さ違いの別池や空気の空洞を挟んだ下の池には液面が漏れない', async () => {
+  // 左池（列1..3、水面行1）と右池（列5..7、水面行2）が岩壁（列4）で完全分離。
+  // さらに左池の下は岩（行3）と空気の空洞（行4）を挟んで下の別池（行5）。
+  const map = makeWaterMap(`
+    .........
+    .888#....
+    .888#888.
+    #####888.
+    .....###.
+    .888#....
+    #########
+  `);
+  const { renderer } = await rendererWithTops(map);
+  const ctx = makeFakeCtx();
+  renderer.drawOverWorld(ctx, 0, 0);
+
+  let curStyle = '';
+  const bands = [];
+  for (const call of ctx.calls) {
+    if (call.name === 'set:fillStyle') { curStyle = String(call.args[0]); continue; }
+    if (call.name !== 'fillRect') continue;
+    const [x, y, w, h] = call.args;
+    if (h < 4) continue;
+    const m = curStyle.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/);
+    if (m) bands.push({ x, y, w, alpha: Number(m[1]) });
+  }
+
+  // 行2（y=32..40）: 左池は深さ16pxの帯、右池は深さ0px（最も濃い帯）で、横に繋がらない
+  const row2Top = bands.filter((b) => b.y === 2 * TILE_SIZE);
+  const left = row2Top.find((b) => b.x === 1 * TILE_SIZE);
+  const right = row2Top.find((b) => b.x === 5 * TILE_SIZE);
+  assert.ok(left && right, '左右の池それぞれに帯が描かれるはず');
+  assert.equal(left.w, 3 * TILE_SIZE);
+  assert.equal(right.w, 3 * TILE_SIZE);
+  assert.ok(right.alpha > left.alpha, `右池の表層(${right.alpha})は左池の深さ16px(${left.alpha})より濃いはず`);
+
+  // 行5（下の別池、y=80..88）は上の池の深さ64px帯ではなく自身の表層（最も濃い帯）で描かれる
+  const lowerTop = bands.filter((b) => b.y === 5 * TILE_SIZE && b.x === 1 * TILE_SIZE);
+  assert.equal(lowerTop.length, 1, '下の池に上の池の帯が二重に漏れていないこと');
+  assert.equal(lowerTop[0].alpha, right.alpha, '下の池は自身の表層濃度で描かれるはず');
+});
+
+test('drawBehindTerrain は水際の面取り岩の背後にも表層グラデーションを液面から下だけ敷く', async () => {
+  // 列2が水、液面は行1の途中 y=26（水量3）。隣の岩 (1,1) の背後は y=26 から下だけ塗られるべき。
+  const map = makeWaterMap(`
+    ##.#
+    ##3#
+    ##8#
+    ####
+  `);
+  const { renderer } = await rendererWithTops(map);
+  const ctx = makeFakeCtx();
+  renderer.drawBehindTerrain(ctx, 0, 0);
+
+  const rockFills = ctx.calls
+    .filter((c) => c.name === 'fillRect' && c.args[0] === 1 * TILE_SIZE && c.args[1] < 2 * TILE_SIZE)
+    .map((c) => ({ y: c.args[1], h: c.args[3] }));
+  assert.ok(rockFills.length > 0, '水際の岩 (1,1) の背後に表層グラデーションが敷かれるはず');
+  for (const f of rockFills) {
+    assert.ok(f.y >= 26, `液面(26)より上に描かれている: y=${f.y}`);
+    assert.ok(f.y + f.h <= 2 * TILE_SIZE, `行1の下辺をはみ出している: ${f.y + f.h}`);
+  }
+});

@@ -20,36 +20,99 @@ const GRADE_BY_BACKDROP = {
 
 export class PostFX {
     constructor() {
-        this._vignette = null;
-        this._vigW = 0;
-        this._vigH = 0;
+        // 環境トーン＋ビネットを1枚に焼き込んだ 1/2 解像度キャッシュ（backdropKind ごと）
+        this._overlays = new Map();
+        this._ovW = 0;
+        this._ovH = 0;
+        // エッジ発光（OD・被弾）の固定グラデーションキャッシュ
+        this._edgeCtx = null;
+        this._edgeW = 0;
+        this._edgeH = 0;
+        this._edgeGrads = null;
         this._lastPlayerHp = null;
         this._damageFlash = 0;
     }
 
-    _ensureVignette(w, h) {
-        if (this._vignette && this._vigW === w && this._vigH === h) return this._vignette;
+    /**
+     * 環境トーン縦グラデーションとシネマティックビネットを1枚の 1/2 解像度オフスクリーンへ
+     * 統合キャッシュする。低周波の明暗なので 1/2 解像度からの拡大転送で見た目の劣化は無く、
+     * 毎フレームの全面塗りを 2 パス→1 パス、ピクセル帯域を 1/4 に抑えられる。
+     */
+    _ensureOverlay(backdropKind, w, h) {
         if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+        if (this._ovW !== w || this._ovH !== h) {
+            this._overlays.clear();
+            this._ovW = w;
+            this._ovH = h;
+        }
+        const key = GRADE_BY_BACKDROP[backdropKind] ? backdropKind : 'cave';
+        const cached = this._overlays.get(key);
+        if (cached) return cached;
 
+        const sw = Math.max(1, Math.ceil(w / 2));
+        const sh = Math.max(1, Math.ceil(h / 2));
+        const topY = HUD_TOP_HEIGHT / 2;
         const cv = document.createElement('canvas');
-        cv.width = w;
-        cv.height = h;
+        cv.width = sw;
+        cv.height = sh;
         const g = cv.getContext('2d');
-        const cx = w / 2;
-        const cy = HUD_TOP_HEIGHT + (h - HUD_TOP_HEIGHT) / 2;
-        const rInner = Math.min(w, h) * 0.42;
-        const rOuter = Math.hypot(w * 0.56, h * 0.56);
-        const grad = g.createRadialGradient(cx, cy, rInner, cx, cy, rOuter);
-        grad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
-        grad.addColorStop(0.68, 'rgba(3, 7, 16, 0.14)');
-        grad.addColorStop(1.0, 'rgba(2, 5, 12, 0.44)');
-        g.fillStyle = grad;
-        g.fillRect(0, HUD_TOP_HEIGHT, w, h - HUD_TOP_HEIGHT);
+        if (!g || typeof g.createLinearGradient !== 'function' || typeof g.createRadialGradient !== 'function') return null;
 
-        this._vignette = cv;
-        this._vigW = w;
-        this._vigH = h;
+        // 1) 環境トーンの縦グラデーション
+        const grade = GRADE_BY_BACKDROP[key];
+        const gradeGrad = g.createLinearGradient(0, topY, 0, sh);
+        gradeGrad.addColorStop(0, grade.top);
+        gradeGrad.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
+        gradeGrad.addColorStop(1, grade.bottom);
+        g.fillStyle = gradeGrad;
+        g.fillRect(0, topY, sw, sh - topY);
+
+        // 2) シネマティックビネット
+        const cx = sw / 2;
+        const cy = topY + (sh - topY) / 2;
+        const rInner = Math.min(sw, sh) * 0.42;
+        const rOuter = Math.hypot(sw * 0.56, sh * 0.56);
+        const vigGrad = g.createRadialGradient(cx, cy, rInner, cx, cy, rOuter);
+        vigGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+        vigGrad.addColorStop(0.68, 'rgba(3, 7, 16, 0.14)');
+        vigGrad.addColorStop(1.0, 'rgba(2, 5, 12, 0.44)');
+        g.fillStyle = vigGrad;
+        g.fillRect(0, topY, sw, sh - topY);
+
+        this._overlays.set(key, cv);
         return cv;
+    }
+
+    _ensureEdgeGradients(ctx, w, h) {
+        if (this._edgeCtx === ctx && this._edgeW === w && this._edgeH === h && this._edgeGrads) {
+            return this._edgeGrads;
+        }
+        const odLeft = ctx.createLinearGradient(0, 0, 96, 0);
+        odLeft.addColorStop(0, 'rgba(255, 195, 55, 1)');
+        odLeft.addColorStop(1, 'rgba(255, 195, 55, 0)');
+        const odRight = ctx.createLinearGradient(w, 0, w - 96, 0);
+        odRight.addColorStop(0, 'rgba(255, 195, 55, 1)');
+        odRight.addColorStop(1, 'rgba(255, 195, 55, 0)');
+
+        const edge = 76;
+        const dTop = ctx.createLinearGradient(0, HUD_TOP_HEIGHT, 0, HUD_TOP_HEIGHT + edge);
+        dTop.addColorStop(0, 'rgba(255, 36, 72, 1)');
+        dTop.addColorStop(1, 'rgba(255, 36, 72, 0)');
+        const dBot = ctx.createLinearGradient(0, h, 0, h - edge);
+        dBot.addColorStop(0, 'rgba(255, 36, 72, 1)');
+        dBot.addColorStop(1, 'rgba(255, 36, 72, 0)');
+        const dLeft = ctx.createLinearGradient(0, 0, edge, 0);
+        dLeft.addColorStop(0, 'rgba(255, 36, 72, 1)');
+        dLeft.addColorStop(1, 'rgba(255, 36, 72, 0)');
+        const dRight = ctx.createLinearGradient(w, 0, w - edge, 0);
+        dRight.addColorStop(0, 'rgba(255, 36, 72, 1)');
+        dRight.addColorStop(1, 'rgba(255, 36, 72, 0)');
+
+        this._edgeCtx = ctx;
+        this._edgeW = w;
+        this._edgeH = h;
+        this._edgeGrads = { odLeft, odRight, dTop, dBot, dLeft, dRight, edge };
+        return this._edgeGrads;
     }
 
     /** 画面空間（translate 前）で呼び出す */
@@ -75,68 +138,52 @@ export class PostFX {
             this._damageFlash = Math.max(0, this._damageFlash - 0.045);
         }
 
-        ctx.save();
-
-        // 1) 環境トーンの縦グラデーション（極薄く空気感を統一）
         const backdropKind = (game.map && game.map.backdrop && game.map.backdrop.backdrop) || 'cave';
-        const grade = GRADE_BY_BACKDROP[backdropKind] || GRADE_BY_BACKDROP.cave;
-        const gradeGrad = ctx.createLinearGradient(0, HUD_TOP_HEIGHT, 0, h);
-        gradeGrad.addColorStop(0, grade.top);
-        gradeGrad.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
-        gradeGrad.addColorStop(1, grade.bottom);
-        ctx.fillStyle = gradeGrad;
-        ctx.fillRect(0, HUD_TOP_HEIGHT, w, playH);
+        const overlay = this._ensureOverlay(backdropKind, w, h);
 
-        // 2) シネマティックビネット
-        const vig = this._ensureVignette(w, h);
-        if (vig) ctx.drawImage(vig, 0, 0);
+        // 1 + 2) 環境トーン＋シネマティックビネット（統合キャッシュを1回転送）
+        if (overlay) {
+            ctx.drawImage(overlay, 0, 0, w, h);
+        } else {
+            const grade = GRADE_BY_BACKDROP[backdropKind] || GRADE_BY_BACKDROP.cave;
+            const gradeGrad = ctx.createLinearGradient(0, HUD_TOP_HEIGHT, 0, h);
+            gradeGrad.addColorStop(0, grade.top);
+            gradeGrad.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
+            gradeGrad.addColorStop(1, grade.bottom);
+            ctx.fillStyle = gradeGrad;
+            ctx.fillRect(0, HUD_TOP_HEIGHT, w, playH);
+        }
+
+        const wantOd = !!(p && p.alive && p.overdriveActive);
+        const lowHp = (p && p.alive && p.hp <= 30) ? (0.10 + 0.08 * Math.abs(Math.sin(t * 5.2))) : 0;
+        const dangerAlpha = Math.min(0.42, this._damageFlash * 0.38 + lowHp);
+        if (!wantOd && dangerAlpha <= 0.01) return;
+
+        const grads = this._ensureEdgeGradients(ctx, w, h);
 
         // 3) オーバードライブ中の左右ゴールドエッジ発光
-        if (p && p.alive && p.overdriveActive) {
-            const pulse = 0.08 + 0.05 * Math.sin(t * 14);
-            const leftG = ctx.createLinearGradient(0, 0, 96, 0);
-            leftG.addColorStop(0, `rgba(255, 195, 55, ${pulse})`);
-            leftG.addColorStop(1, 'rgba(255, 195, 55, 0)');
-            ctx.fillStyle = leftG;
+        if (wantOd) {
+            ctx.globalAlpha = 0.08 + 0.05 * Math.sin(t * 14);
+            ctx.fillStyle = grads.odLeft;
             ctx.fillRect(0, HUD_TOP_HEIGHT, 96, playH);
-
-            const rightG = ctx.createLinearGradient(w, 0, w - 96, 0);
-            rightG.addColorStop(0, `rgba(255, 195, 55, ${pulse})`);
-            rightG.addColorStop(1, 'rgba(255, 195, 55, 0)');
-            ctx.fillStyle = rightG;
+            ctx.fillStyle = grads.odRight;
             ctx.fillRect(w - 96, HUD_TOP_HEIGHT, 96, playH);
         }
 
         // 4) 被弾フラッシュ＆低HP警告の画面縁クリムゾン
-        const lowHp = (p && p.alive && p.hp <= 30) ? (0.10 + 0.08 * Math.abs(Math.sin(t * 5.2))) : 0;
-        const dangerAlpha = Math.min(0.42, this._damageFlash * 0.38 + lowHp);
         if (dangerAlpha > 0.01) {
-            const edge = 76;
-            const gTop = ctx.createLinearGradient(0, HUD_TOP_HEIGHT, 0, HUD_TOP_HEIGHT + edge);
-            gTop.addColorStop(0, `rgba(255, 36, 72, ${dangerAlpha})`);
-            gTop.addColorStop(1, 'rgba(255, 36, 72, 0)');
-            ctx.fillStyle = gTop;
+            const edge = grads.edge;
+            ctx.globalAlpha = dangerAlpha;
+            ctx.fillStyle = grads.dTop;
             ctx.fillRect(0, HUD_TOP_HEIGHT, w, edge);
-
-            const gBot = ctx.createLinearGradient(0, h, 0, h - edge);
-            gBot.addColorStop(0, `rgba(255, 36, 72, ${dangerAlpha})`);
-            gBot.addColorStop(1, 'rgba(255, 36, 72, 0)');
-            ctx.fillStyle = gBot;
+            ctx.fillStyle = grads.dBot;
             ctx.fillRect(0, h - edge, w, edge);
-
-            const gLeft = ctx.createLinearGradient(0, 0, edge, 0);
-            gLeft.addColorStop(0, `rgba(255, 36, 72, ${dangerAlpha})`);
-            gLeft.addColorStop(1, 'rgba(255, 36, 72, 0)');
-            ctx.fillStyle = gLeft;
+            ctx.fillStyle = grads.dLeft;
             ctx.fillRect(0, HUD_TOP_HEIGHT, edge, playH);
-
-            const gRight = ctx.createLinearGradient(w, 0, w - edge, 0);
-            gRight.addColorStop(0, `rgba(255, 36, 72, ${dangerAlpha})`);
-            gRight.addColorStop(1, 'rgba(255, 36, 72, 0)');
-            ctx.fillStyle = gRight;
+            ctx.fillStyle = grads.dRight;
             ctx.fillRect(w - edge, HUD_TOP_HEIGHT, edge, playH);
         }
 
-        ctx.restore();
+        ctx.globalAlpha = 1;
     }
 }

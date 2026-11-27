@@ -13,6 +13,14 @@ import { VIEW_CULL_MARGIN } from '../utils/Constants.js';
 
 const LIGHT_SPRITE_SIZE = 96;
 
+/** 一時オブジェクトを作らず点 (x, y) の画面内判定を行う（弾・火元ループの GC 削減） */
+function pointInView(x, y, margin, cam, cv) {
+    return x + margin >= cam.x
+        && x - margin <= cam.x + cv.width
+        && y + margin >= cam.y
+        && y - margin <= cam.y + cv.height;
+}
+
 /** 色ごとのソフトライト用オフスクリーンキャッシュ（ブラウザ環境のみ作成） */
 const lightCache = new Map();
 
@@ -138,6 +146,7 @@ export class LightingPass {
         }
 
         // 2) 視差つき浮遊ダスト（2層：遠景0.42x / 中景0.76x、弾と誤認しない繊細サイズ＆控えめ透明度）
+        // 極小ドット（直径 2〜4px）なので arc パス生成ではなく fillRect で描画負荷を抑える
         for (let i = 0; i < preset.count; i++) {
             const layer = (i % 2 === 0) ? 0.42 : 0.76;
             const hA = hash01(i * 31 + 1);
@@ -152,9 +161,7 @@ export class LightingPass {
             const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * (1.2 + hB * 1.8) + i * 2.3));
 
             ctx.fillStyle = `rgba(${preset.dust}, ${(0.08 + layer * 0.14) * twinkle})`;
-            ctx.beginPath();
-            ctx.arc(camX + sx, camY + sy, r, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillRect(camX + sx - r, camY + sy - r, r * 2, r * 2);
         }
 
         ctx.restore();
@@ -345,7 +352,7 @@ export class LightingPass {
         // 3) 自機・敵アタッカーの弾・ミサイル・グレネード（townKind で弾種を正確に判別し、敵と同程度の控えめな光彩に統一）
         for (const proj of game.projectiles || []) {
             if (!proj.alive) continue;
-            if (!isInView({ x: proj.x - 16, y: proj.y - 16, width: 32, height: 32 }, cam, cv, 40)) continue;
+            if (!pointInView(proj.x, proj.y, 56, cam, cv)) continue;
             if (proj.townKind === 'bullet') {
                 // マシンガン弾: 自機＝オレンジ系、敵＝黄色系（サイズは敵通常弾と同一、オレンジは視認性のため少しだけ明るく）
                 const rgb = proj.isPlayerOwned ? '255, 145, 42' : '255, 225, 55';
@@ -379,7 +386,7 @@ export class LightingPass {
             } else if (b.isBurstShell) {
                 stampLight(ctx, b.x, b.y, 32, '190, 115, 255', 0.40);
             } else if (!b.isSpiderWeb) {
-                if (isInView({ x: b.x - 12, y: b.y - 12, width: 24, height: 24 }, cam, cv, 30)) {
+                if (pointInView(b.x, b.y, 42, cam, cv)) {
                     // 敵通常弾: 黄色系（自機MG弾と同じ控えめな強さ）
                     stampLight(ctx, b.x, b.y, 16, '255, 225, 55', 0.24);
                 }
@@ -467,7 +474,7 @@ export class LightingPass {
         if (fire && fire.sources) {
             let fireLights = 0;
             for (const s of fire.sources) {
-                if (!isInView({ x: s.x - 32, y: s.y - 32, width: 64, height: 64 }, cam, cv, 40)) continue;
+                if (!pointInView(s.x, s.y, 72, cam, cv)) continue;
                 const fl = 0.82 + 0.18 * Math.sin(t * 17 + s.x);
                 stampLight(ctx, s.x, s.y, 48 * fl, '255, 130, 45', 0.28);
                 if (++fireLights >= 18) break;

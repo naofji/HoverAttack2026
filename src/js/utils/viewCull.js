@@ -27,8 +27,8 @@ import { centerOf } from './Physics.js';
  * @returns {boolean} 掛かっていれば true。判断材料が無いときも true
  */
 export function isInView(entity, camera, canvas, margin = 0) {
-    // カメラや canvas が無い＝テスト環境や初期化途中。描くほうへ倒す
-    if (!entity || !camera || !canvas) return true;
+    // カメラ・canvas・座標が無い＝テストの簡易モックや初期化途中。描くほうへ倒す
+    if (!entity || !camera || !canvas || typeof entity.x !== 'number' || typeof entity.y !== 'number') return true;
 
     const c = centerOf(entity);
     // 外接円の半径。長辺で取るので、機体が回っていても欠けない

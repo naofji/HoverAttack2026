@@ -16,7 +16,10 @@ import { STAGE_PALETTES } from '../../utils/Constants.js';
 import { lerpColor } from '../../utils/color.js';
 import { MODES, MODE_ORDER } from '../../utils/modes.js';
 import { drawStageScene, stageTitle } from '../StageScene.js';
-import { UI, font, displayFont, glow, drawFrame, drawScanlines, drawScreenBg } from '../theme.js';
+import {
+    UI, font, displayFont, headingFont, glow, drawFrame, drawScreenBg,
+    drawTacticalBg, drawHeaderWings, drawCornerBrackets, hexToRgbString,
+} from '../theme.js';
 
 export const TitleScreen = {
     drawTitleScreen(ctx) {
@@ -105,7 +108,7 @@ export const TitleScreen = {
         ctx.fillRect(cx - 440, baseY - 110, 880, 250);
 
         // 上部タクティカルヘッダ
-        ctx.font = font('micro', true);
+        ctx.font = headingFont('micro', true);
         ctx.fillStyle = 'rgba(134, 185, 230, 0.85)';
         ctx.fillText('NEXT-GEN TACTICAL MECH ASSAULT // HD EDITION', cx, baseY - 62);
 
@@ -219,7 +222,7 @@ export const TitleScreen = {
 
         ctx.save();
         ctx.textAlign = 'center';
-        ctx.font = font('sub', true);
+        ctx.font = headingFont('sub', true);
 
         // 目印の位置は**一番長い項目を実測して**決める。
         // 当初は中央から ±190px の固定値だったが、CONTINUE 行は
@@ -234,7 +237,7 @@ export const TitleScreen = {
         items.forEach((key, i) => {
             const on = key === selected;
             const y = top + i * 28;
-            ctx.font = font('sub', true);
+            ctx.font = headingFont('sub', true);
             if (on) {
                 ctx.fillStyle = UI.gold;
                 glow(ctx, UI.gold, 'mid');
@@ -299,31 +302,48 @@ export const TitleScreen = {
         // 面の色はどれも暗いので、文字に使うぶんは白へ寄せて読めるようにする
         // （面別ランキング画面と同じ 0.55）
         const accent = lerpColor(palette.fill, '#ffffff', 0.55);
+        const accentRgb = hexToRgbString(accent);
+        const t = Date.now() * 0.001;
 
-        ctx.fillStyle = '#0a0a0a';
-        ctx.fillRect(0, 0, W, H);
+        // タイトル・デモ・ランキングと共通の 2026 年版ディープスペース＋透視ホログリッド背景（走査線1パス含む）
+        drawTacticalBg(ctx, W, H, accentRgb, t);
+        drawHeaderWings(ctx, W / 2, 46, 175, Math.min(480, W * 0.44), accentRgb);
 
         ctx.save();
         ctx.textAlign = 'center';
-        ctx.font = font('title', true);
+        ctx.font = headingFont('title', true);
         this._metallicText(ctx, 'STAGE SELECT', W / 2, 56, accent);
         ctx.fillStyle = UI.info;
-        ctx.font = font('small', true);
+        ctx.font = headingFont('small', true);
         ctx.fillText('TIME ATTACK \u00B7 RECORDED IN STAGE RANKINGS ONLY', W / 2, 82);
         ctx.restore();
 
-        this._drawStageSelectList(ctx, W * 0.22, 140, max, picked, accent);
+        // 左のステージ一覧をグラスパネルに収める
+        const listCenterX = W * 0.22;
+        const listPanelX = listCenterX - 166;
+        const listPanelW = 392;
+        drawFrame(ctx, listPanelX, 114, listPanelW, STAGE_PALETTES.length * 34 + 36, `rgba(${accentRgb}, 0.45)`, {
+            fill: UI.panelFill, radius: 10, lineWidth: 1.25,
+        });
+        drawCornerBrackets(ctx, listPanelX + 2, 116, listPanelW - 4, STAGE_PALETTES.length * 34 + 32, accent, 10);
+
+        this._drawStageSelectList(ctx, listCenterX, 140, max, picked, accent);
 
         // 右半分にシーン。幅は画面の 46%、高さはシーンの作りに合わせて 150px
         // （面別ランキング画面と同じ高さ。それ以上潰すと脚や砲塔が読めない）
         const sceneW = Math.round(W * 0.46);
         const sceneX = Math.round(W * 0.5);
+        drawFrame(ctx, sceneX - 12, 134, sceneW + 24, 282, `rgba(${accentRgb}, 0.45)`, {
+            fill: UI.panelFill, radius: 10, lineWidth: 1.25,
+        });
         drawStageScene(ctx, sceneX, 150, sceneW, 150, picked - 1, palette, Date.now());
+        drawFrame(ctx, sceneX, 150, sceneW, 150, `rgba(${accentRgb}, 0.60)`, { radius: 6, lineWidth: 1.5 });
+        drawCornerBrackets(ctx, sceneX + 2, 152, sceneW - 4, 146, accent, 12);
 
         ctx.save();
         ctx.textAlign = 'center';
         const midX = sceneX + sceneW / 2;
-        ctx.font = font('head', true);
+        ctx.font = headingFont('head', true);
         ctx.fillStyle = accent;
         glow(ctx, accent, 'mid');
         ctx.fillText(`STAGE ${picked}`, midX, 336);
@@ -331,10 +351,10 @@ export const TitleScreen = {
 
         ctx.save();
         ctx.textAlign = 'center';
-        ctx.font = font('sub', true);
+        ctx.font = headingFont('sub', true);
         ctx.fillStyle = UI.ink;
         ctx.fillText(stageTitle(picked - 1), midX, 366);
-        ctx.font = font('small');
+        ctx.font = headingFont('small');
         ctx.fillStyle = UI.dim;
         ctx.fillText(MODES[this.game.mode].label, midX, 392);
         ctx.restore();
@@ -348,7 +368,6 @@ export const TitleScreen = {
 
         this._drawDemoEnvironment(ctx, picked - 1);
 
-        drawScanlines(ctx, W, H);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
     },
@@ -379,7 +398,7 @@ export const TitleScreen = {
             }
 
             ctx.textAlign = 'right';
-            ctx.font = font('sub', true);
+            ctx.font = headingFont('sub', true);
             ctx.fillStyle = locked ? UI.faint : (on ? accent : UI.dim);
             ctx.fillText(locked ? '-' : String(n), centerX - 110, y);
 
@@ -406,14 +425,14 @@ export const TitleScreen = {
     _drawModeSelector(ctx, canvas) {
         const rowY = canvas.height - 74;
         const GAP = 44;
-        const LABEL_FONT = font('head', true);
+        const LABEL_FONT = headingFont('head', true);
 
         ctx.save();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         // Key hint, so the selection is discoverable without pressing anything.
-        ctx.font = font('micro');
+        ctx.font = headingFont('micro');
         ctx.fillStyle = UI.faint;
         ctx.fillText('[ A / D ]  SELECT MODE', canvas.width / 2, rowY - 34);
 

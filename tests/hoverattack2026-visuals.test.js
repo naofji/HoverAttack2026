@@ -442,3 +442,22 @@ test('HoverAttack2026: 全7ステージで固有の洞窟背景テーマと中�
         globalThis.document = savedDoc;
     }
 });
+
+test('HoverAttack2026: 操作説明デモ画面（HOW TO PLAY）が2026年版ヘッダ・ページ表示・ドッキング図解・立体操作図で描かれる', () => {
+    const renderer = new ScreenRenderer({ canvas: { width: 1366, height: 768 } });
+
+    const ctx1 = makeFakeCtx();
+    renderer.drawHowToPlay(ctx1, 0);
+    const texts1 = ctx1.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
+    assert.ok(texts1.includes('HOW TO PLAY'), '2026年版見出し HOW TO PLAY が無い');
+    assert.ok(texts1.includes('PAGE 01 / 02'), '1ページ目のページ表示が無い');
+    assert.ok(texts1.includes('DOCK / RESUPPLY'), '2026年版ドッキング図解キャプションが無い');
+    assert.ok(ctx1.calls.some((c) => c.name === 'arc'), '2026年版ミニ HA-26 ドーム頭の円弧が無い');
+
+    const ctx2 = makeFakeCtx();
+    renderer.drawHowToPlay(ctx2, 1);
+    const texts2 = ctx2.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
+    assert.ok(texts2.includes('HOW TO PLAY'), '2ページ目に見出しが無い');
+    assert.ok(texts2.includes('PAGE 02 / 02'), '2ページ目のページ表示が無い');
+    assert.ok(texts2.includes('■ LEFT HAND') && texts2.includes('■ RIGHT HAND'), '操作図の左右見出しが無い');
+});

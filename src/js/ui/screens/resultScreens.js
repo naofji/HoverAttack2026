@@ -13,7 +13,7 @@
 
 import { SAVE_COST } from '../../utils/Constants.js';
 import { formatClock } from '../../utils/formatTime.js';
-import { UI, font, glow } from '../theme.js';
+import { UI, headingFont, tabularFont, glow } from '../theme.js';
 
 export const ResultScreens = {
     drawMissionClear(ctx) {
@@ -23,12 +23,12 @@ export const ResultScreens = {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         ctx.fillStyle = '#00FF00';
-        ctx.font = font('head');
+        ctx.font = headingFont('head', true);
         ctx.textAlign = 'center';
         ctx.fillText('MISSION COMPLETE', canvas.width / 2, canvas.height / 2 - 40);
 
         ctx.fillStyle = '#FFFF00';
-        ctx.font = font('head');
+        ctx.font = tabularFont('head', true);
         ctx.fillText(`CLEAR TIME: ${formatClock(this.game.missionTimer)}`, canvas.width / 2, canvas.height / 2);
 
         if (this.game.targetTimeBonus > 0 || this.game.slotRunning) {
@@ -49,7 +49,7 @@ export const ResultScreens = {
             ctx.save();
             ctx.fillStyle = UI.ink;
             glow(ctx, UI.info, 'mid');
-            ctx.font = font('sub', true);
+            ctx.font = headingFont('sub', true);
             ctx.fillText('[ENTER] NEXT STAGE', canvas.width / 2, canvas.height / 2 + 60);
             ctx.restore();
 
@@ -72,7 +72,7 @@ export const ResultScreens = {
         const canSave = this.game.saveManager && this.game.saveManager.canSaveNow();
         ctx.save();
         ctx.textAlign = 'center';
-        ctx.font = font('sub', true);
+        ctx.font = headingFont('sub', true);
         if (canSave) {
             ctx.fillStyle = UI.gold;
             glow(ctx, UI.gold, 'mid');
@@ -93,7 +93,7 @@ export const ResultScreens = {
         if (notices.length === 0) return;
         ctx.save();
         ctx.textAlign = 'center';
-        ctx.font = font('sub', true);
+        ctx.font = headingFont('sub', true);
         const blink = Math.floor(Date.now() / 350) % 2 === 0;
         ctx.fillStyle = blink ? UI.gold : UI.accent;
         glow(ctx, UI.accent, 'mid');
@@ -109,12 +109,12 @@ export const ResultScreens = {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         ctx.fillStyle = '#FF3333';
-        ctx.font = font('title', true);
+        ctx.font = headingFont('title', true);
         ctx.textAlign = 'center';
         ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 20);
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = font('sub');
+        ctx.font = headingFont('sub');
         ctx.fillText(`FINAL SCORE: ${this.game.score}`, canvas.width / 2, canvas.height / 2 + 20);
 
         if (this.game.canContinueHere && this.game.canContinueHere()) {
@@ -122,7 +122,7 @@ export const ResultScreens = {
             ctx.save();
             ctx.fillStyle = UI.gold;
             glow(ctx, UI.gold, 'mid');
-            ctx.font = font('sub', true);
+            ctx.font = headingFont('sub', true);
             ctx.fillText(
                 `CONTINUE FROM STAGE ${save.missionsCompleted + 1}?   [C] YES`,
                 canvas.width / 2, canvas.height / 2 + 60
@@ -130,15 +130,15 @@ export const ResultScreens = {
             ctx.restore();
 
             ctx.fillStyle = UI.ink;
-            ctx.font = font('head', true);
+            ctx.font = headingFont('head', true);
             ctx.fillText(String(this.game.continueSecondsLeft()), canvas.width / 2, canvas.height / 2 + 96);
 
             ctx.fillStyle = '#888888';
-            ctx.font = font('small');
+            ctx.font = headingFont('small');
             ctx.fillText(`TRY ${save.tries}`, canvas.width / 2, canvas.height / 2 + 122);
         } else {
             ctx.fillStyle = '#888888';
-            ctx.font = font('small');
+            ctx.font = headingFont('small');
             ctx.fillText('PLEASE WAIT...', canvas.width / 2, canvas.height / 2 + 60);
         }
         ctx.textAlign = 'left';
@@ -151,16 +151,16 @@ export const ResultScreens = {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         ctx.fillStyle = '#00FFFF'; // Cyan for clear
-        ctx.font = font('title', true);
+        ctx.font = headingFont('title', true);
         ctx.textAlign = 'center';
         ctx.fillText('CONGRATULATIONS!', canvas.width / 2, canvas.height / 2 - 60);
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = font('sub');
+        ctx.font = headingFont('sub');
         ctx.fillText(`ALL MISSIONS CLEARED!`, canvas.width / 2, canvas.height / 2 - 20);
 
         ctx.fillStyle = '#FFFF00';
-        ctx.font = font('head');
+        ctx.font = tabularFont('head', true);
         ctx.fillText(`TOTAL TIME: ${formatClock(this.game.totalTime)}`, canvas.width / 2, canvas.height / 2 + 20);
 
         if (this.game.targetTimeBonus > 0 || this.game.slotRunning) {
@@ -168,11 +168,11 @@ export const ResultScreens = {
             ctx.fillText(`TIME BONUS: ${this.game.currentTimeBonus.toString().padStart(6, '0')}`, canvas.width / 2, canvas.height / 2 + 50);
         } else {
             ctx.fillStyle = '#FFFFFF';
-            ctx.font = font('sub');
+            ctx.font = headingFont('sub');
             ctx.fillText(`FINAL SCORE: ${this.game.score}`, canvas.width / 2, canvas.height / 2 + 60);
 
             ctx.fillStyle = '#888888';
-            ctx.font = font('small');
+            ctx.font = headingFont('small');
             ctx.fillText('PLEASE WAIT...', canvas.width / 2, canvas.height / 2 + 90);
         }
 
@@ -187,12 +187,12 @@ export const ResultScreens = {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         ctx.fillStyle = '#FFFF00'; // Yellow
-        ctx.font = font('head', true);
+        ctx.font = headingFont('head', true);
         ctx.textAlign = 'center';
         ctx.fillText('!!! YOU GOT A HIGH SCORE !!!', canvas.width / 2, canvas.height / 4);
 
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = font('sub');
+        ctx.font = headingFont('sub');
         ctx.fillText(`YOUR SCORE: ${score}`, canvas.width / 2, canvas.height / 4 + 40);
 
         ctx.fillText('ENTER YOUR NAME:', canvas.width / 2, canvas.height / 2 - 20);
@@ -204,7 +204,7 @@ export const ResultScreens = {
         ctx.strokeRect(canvas.width / 2 - 100, canvas.height / 2, 200, 40);
 
         ctx.fillStyle = '#00FF00';
-        ctx.font = font('head', true);
+        ctx.font = tabularFont('head', true);
         ctx.textAlign = 'left';
 
         // Blink cursor
@@ -216,7 +216,7 @@ export const ResultScreens = {
         ctx.textAlign = 'left'; // Already left, but kept for consistency
 
         ctx.fillStyle = '#AAAAAA';
-        ctx.font = font('small');
+        ctx.font = headingFont('small');
         ctx.fillText('PRESS [ENTER] TO SAVE', canvas.width / 2, canvas.height / 2 + 70);
 
         ctx.textAlign = 'left';

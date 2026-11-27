@@ -5,7 +5,7 @@
 import { CANVAS_WIDTH, CANVAS_HEIGHT, VOLUME_HUD_FADE_FRAMES, DEMO_OVERLAY_ALPHA_SCALE } from '../utils/Constants.js';
 import { volumePercent } from '../utils/bgmVolume.js';
 import { lerpColor } from '../utils/color.js';
-import { UI, SPACE, font, glow, drawFrame } from './theme.js';
+import { UI, SPACE, font, headingFont, glow, drawFrame } from './theme.js';
 import { StageEnvironment } from '../world/StageEnvironment.js';
 import { MiniMap } from './screens/miniMap.js';
 import { RankingScreens } from './screens/rankingScreens.js';
@@ -35,7 +35,7 @@ export class ScreenRenderer {
         const canvas = this.game.canvas;
         ctx.save();
         ctx.fillStyle = UI.ink;
-        ctx.font = font('sub', true);
+        ctx.font = headingFont('sub', true);
         ctx.textAlign = 'center';
         glow(ctx, UI.info, 'mid');
         // **「START」ではなく「MENU」。** デモ画面の ENTER はゲームを始めず
@@ -129,7 +129,7 @@ export class ScreenRenderer {
         drawFrame(ctx, x, y, w, h, accent, { fill: UI.panelFill, glow: 'soft', radius: 8 });
 
         ctx.textBaseline = 'middle';
-        ctx.font = font('small', true);
+        ctx.font = headingFont('small', true);
         ctx.textAlign = 'left';
         ctx.fillStyle = UI.dim;
         // 設定画面ができてから -/+ が動かすのは BGM 単体ではなく全体音量

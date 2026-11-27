@@ -16,6 +16,36 @@ import { TrailParticle } from './Particle.js';
  *
  * 新しい弾を足すときは、このクラスを継承して SPEC を渡す。
  */
+// 曳光弾ハロー用の事前生成スプライト（自機＝オレンジ、敵＝イエローの2枚だけキャッシュ）。
+// 撃ち合いで弾が数十発飛ぶ場面でも、毎フレームの createRadialGradient 生成を避けて drawImage 1回で済ませる。
+const BULLET_HALO_PX = 32;
+let bulletHaloSprites = null;
+
+function getBulletHaloSprite(isPlayerOwned) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    if (!bulletHaloSprites) {
+        const make = (inner, outer) => {
+            const cv = document.createElement('canvas');
+            cv.width = BULLET_HALO_PX;
+            cv.height = BULLET_HALO_PX;
+            const g = cv.getContext('2d');
+            if (!g || typeof g.createRadialGradient !== 'function') return null;
+            const half = BULLET_HALO_PX / 2;
+            const grad = g.createRadialGradient(half, half, 0.5, half, half, half);
+            grad.addColorStop(0, inner);
+            grad.addColorStop(1, outer);
+            g.fillStyle = grad;
+            g.fillRect(0, 0, BULLET_HALO_PX, BULLET_HALO_PX);
+            return cv;
+        };
+        bulletHaloSprites = {
+            player: make('rgba(255, 150, 45, 0.44)', 'rgba(255, 120, 20, 0)'),
+            enemy: make('rgba(255, 230, 60, 0.36)', 'rgba(255, 210, 30, 0)'),
+        };
+    }
+    return isPlayerOwned ? bulletHaloSprites.player : bulletHaloSprites.enemy;
+}
+
 export class Bullet {
     /**
      * @param {object} game
@@ -98,6 +128,8 @@ export class Bullet {
      * 2026年版 ミリタリー曳光弾（トレーサー弾）。
      * 自機弾（オレンジ系）と敵弾（黄色系）を同じ控えめなボリュームに揃え、
      * 派手すぎず撃ち合いの中でも自敵の軌道がはっきり区別できるようにする。
+     * 毎フレームの createLinearGradient / createRadialGradient / save・restore を避け、
+     * 2段の単色トレーサー線＋キャッシュ済みハロースプライトで 60fps を保つ。
      */
     draw(ctx) {
         if (!this.alive) return;
@@ -106,7 +138,6 @@ export class Bullet {
         // 当たり判定半径と描画サイズを分離（自機弾も敵弾と同等の見た目サイズにする）
         const r = this.drawRadius;
 
-        ctx.save();
         if (speed > 0.2) {
             const ux = this.vx / speed;
             const uy = this.vy / speed;
@@ -114,36 +145,35 @@ export class Bullet {
             const tailLen = Math.min(12, Math.max(5, speed * 1.15));
             const tx = this.x - ux * tailLen;
             const ty = this.y - uy * tailLen;
+            const mx = this.x - ux * (tailLen * 0.45);
+            const my = this.y - uy * (tailLen * 0.45);
 
             const prevComp = ctx.globalCompositeOperation;
+            const prevCap = ctx.lineCap;
             ctx.globalCompositeOperation = 'lighter';
-            if (typeof ctx.createLinearGradient === 'function') {
-                const tGrad = ctx.createLinearGradient(tx, ty, this.x, this.y);
-                if (this.isPlayerOwned) {
-                    // 自機弾: 明るいオレンジ系トレーサー（黄色と同等の視認性になる輝度）
-                    tGrad.addColorStop(0, 'rgba(255, 115, 20, 0)');
-                    tGrad.addColorStop(0.55, 'rgba(255, 150, 42, 0.56)');
-                    tGrad.addColorStop(1, 'rgba(255, 232, 185, 0.90)');
-                } else {
-                    // 敵弾: 黄色系トレーサー
-                    tGrad.addColorStop(0, 'rgba(255, 215, 30, 0)');
-                    tGrad.addColorStop(0.55, 'rgba(255, 225, 45, 0.48)');
-                    tGrad.addColorStop(1, 'rgba(255, 255, 205, 0.86)');
-                }
-                ctx.strokeStyle = tGrad;
-            } else {
-                ctx.strokeStyle = this.bodyColor;
-            }
             ctx.lineCap = 'round';
+
+            // 尾の外側（淡い残光）＋先端側（高温芯線）の2段でグラデーションを軽量に再現
+            ctx.strokeStyle = this.isPlayerOwned ? 'rgba(255, 145, 38, 0.46)' : 'rgba(255, 222, 42, 0.40)';
             ctx.lineWidth = Math.max(1.8, r * 0.95);
             ctx.beginPath();
             ctx.moveTo(tx, ty);
             ctx.lineTo(this.x, this.y);
             ctx.stroke();
 
-            // 外側の控えめな発光ハロー（オレンジは比視感度が黄色よりやや低いため不透明度だけ微補正）
-            if (typeof ctx.createRadialGradient === 'function') {
-                const haloR = r * 1.9;
+            ctx.strokeStyle = this.isPlayerOwned ? 'rgba(255, 232, 185, 0.85)' : 'rgba(255, 255, 205, 0.82)';
+            ctx.lineWidth = Math.max(1.0, r * 0.52);
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(this.x, this.y);
+            ctx.stroke();
+
+            // 外側の控えめな発光ハロー（ブラウザではキャッシュ済みスプライトを drawImage 1回）
+            const haloR = r * 1.9;
+            const haloSprite = getBulletHaloSprite(this.isPlayerOwned);
+            if (haloSprite && typeof ctx.drawImage === 'function') {
+                ctx.drawImage(haloSprite, this.x - haloR, this.y - haloR, haloR * 2, haloR * 2);
+            } else if (typeof ctx.createRadialGradient === 'function') {
                 const hGrad = ctx.createRadialGradient(this.x, this.y, 0.3, this.x, this.y, haloR);
                 if (this.isPlayerOwned) {
                     hGrad.addColorStop(0, 'rgba(255, 150, 45, 0.44)');
@@ -157,6 +187,7 @@ export class Bullet {
                 ctx.arc(this.x, this.y, haloR, 0, Math.PI * 2);
                 ctx.fill();
             }
+            ctx.lineCap = prevCap;
             ctx.globalCompositeOperation = prevComp;
         }
 
@@ -170,7 +201,6 @@ export class Bullet {
         ctx.beginPath();
         ctx.arc(this.x, this.y, Math.max(1, r * 0.48), 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
     }
 
     /** 見た目上の描画半径。既定は当たり判定半径と同じ。 */

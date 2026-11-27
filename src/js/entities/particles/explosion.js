@@ -128,6 +128,30 @@ export class Particle {
 // --------------------------------------------
 // Flash Particle - 2026年版 多層ファイアーボール＋衝撃波＋重厚爆煙雲
 // --------------------------------------------
+const FIREBALL_SPRITE_PX = 96;
+let fireballSprite = null;
+
+function getFireballSprite() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    if (fireballSprite) return fireballSprite;
+    const cv = document.createElement('canvas');
+    cv.width = FIREBALL_SPRITE_PX;
+    cv.height = FIREBALL_SPRITE_PX;
+    const g = cv.getContext('2d');
+    if (!g || typeof g.createRadialGradient !== 'function') return null;
+    const half = FIREBALL_SPRITE_PX / 2;
+    const grad = g.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0.0, '#FFFFFF');
+    grad.addColorStop(0.22, '#FFF5B8');
+    grad.addColorStop(0.50, 'rgba(255, 145, 32, 0.78)');
+    grad.addColorStop(0.78, 'rgba(220, 48, 12, 0.34)');
+    grad.addColorStop(1.0, 'rgba(180, 20, 0, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, FIREBALL_SPRITE_PX, FIREBALL_SPRITE_PX);
+    fireballSprite = cv;
+    return cv;
+}
+
 const SMOKE_LOBES = [
     { ang: 0.2, dist: 0.48, scale: 0.85 },
     { ang: 1.5, dist: 0.56, scale: 0.72 },
@@ -182,21 +206,27 @@ export class FlashParticle {
         ctx.globalCompositeOperation = 'lighter';
 
         // 2) 灼熱ファイアーボール（白熱コア → 黄金 → 灼熱橙 → 深紅）
+        // ブラウザ環境では事前生成スプライトを drawImage 1回で描き、毎フレームの createRadialGradient を避ける
         const fireAlpha = Math.max(0, 1.0 - progress * 1.12);
         if (fireAlpha > 0.02) {
             ctx.globalAlpha = fireAlpha * 0.94;
             const r = Math.max(1, size * 1.22);
-            const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
-            grad.addColorStop(0.0, '#FFFFFF');
-            grad.addColorStop(0.22, '#FFF5B8');
-            grad.addColorStop(0.50, 'rgba(255, 145, 32, 0.78)');
-            grad.addColorStop(0.78, 'rgba(220, 48, 12, 0.34)');
-            grad.addColorStop(1.0, 'rgba(180, 20, 0, 0)');
+            const sprite = getFireballSprite();
+            if (sprite && typeof ctx.drawImage === 'function') {
+                ctx.drawImage(sprite, this.x - r, this.y - r, r * 2, r * 2);
+            } else {
+                const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
+                grad.addColorStop(0.0, '#FFFFFF');
+                grad.addColorStop(0.22, '#FFF5B8');
+                grad.addColorStop(0.50, 'rgba(255, 145, 32, 0.78)');
+                grad.addColorStop(0.78, 'rgba(220, 48, 12, 0.34)');
+                grad.addColorStop(1.0, 'rgba(180, 20, 0, 0)');
 
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
-            ctx.fill();
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
 
         // 3) 爆発直後の鋭い十字レンズフレア（序盤35%のみ）
