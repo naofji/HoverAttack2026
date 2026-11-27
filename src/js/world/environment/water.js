@@ -20,6 +20,26 @@ import {
 
 const RIPPLE_WIDTH = 64; // px。波紋が効く横の範囲
 
+// 2026年版 地底湖の深層ベース色（前景キャッシュ cache と面取り岩背後 behindCache で完全統一）。
+// 液面から遠い深い場所ほど青みが薄くなり透明に近づく澄んだ表現を作るため、ベースは透明感の高い淡い青にする。
+const WATER_DEEP_FILL = 'rgba(18, 96, 166, 0.20)';
+
+// 2026年版 液面からの距離（px）に応じた表層〜中層の青みグラデーション（8px 刻み×10段＝80px）。
+// 液面近くは澄んだアクアブルーで、液面から遠ざかるに従って青みが薄くなり WATER_DEEP_FILL へ溶け込む。
+const WATER_GRADIENT_DEPTH = 80;
+const WATER_SURFACE_BANDS = [
+    { d0: 0,  d1: 8,  color: 'rgba(42, 198, 244, 0.29)' },
+    { d0: 8,  d1: 16, color: 'rgba(38, 186, 236, 0.25)' },
+    { d0: 16, d1: 24, color: 'rgba(34, 174, 228, 0.21)' },
+    { d0: 24, d1: 32, color: 'rgba(30, 162, 220, 0.17)' },
+    { d0: 32, d1: 40, color: 'rgba(26, 150, 210, 0.14)' },
+    { d0: 40, d1: 48, color: 'rgba(24, 138, 200, 0.11)' },
+    { d0: 48, d1: 56, color: 'rgba(22, 126, 190, 0.08)' },
+    { d0: 56, d1: 64, color: 'rgba(20, 116, 182, 0.055)' },
+    { d0: 64, d1: 72, color: 'rgba(19, 106, 174, 0.035)' },
+    { d0: 72, d1: 80, color: 'rgba(18, 98, 166, 0.018)' },
+];
+
 /** 水面の x での上下。基本の sin に、近くの波紋の分を足す。 */
 export function surfaceOffset(x, t, ripples) {
     let y = Math.sin((x / WATER_WAVE_LENGTH) * Math.PI * 2 + t * WATER_WAVE_SPEED) * WATER_WAVE_AMPLITUDE;
@@ -132,13 +152,13 @@ export function createWaterRenderer(env) {
     // 同じセルを何度も塗り直すので、塗る前に矩形をクリアしてから塗る。
     // そうしないと半透明の水が重ね塗りで濃くなってしまう。
     // 前景キャッシュ（cache）と岩の面取り背後キャッシュ（behindCache）は必ず均一な同色同濃度
-    // （WATER_FILL / WATER_BEHIND_FILL）で塗る。セル単位に「上の水マス数」で色を変えると、
-    // 1) 水中に沈んだ陸地（岩）の真下が表層色にリセットされて縦縞になる
+    // （WATER_DEEP_FILL）で塗る。セル単位に「上の水マス数」で色を変えると、
+    // 1) 水中に沈んだ陸地（岩）の真下が表層色にリセットされて縦縞・まだらになる
     // 2) 水位変動の差分再描画で下方のセルが古い深さ色のまま残りまだらになる
     // 3) 岩の面取り隙間（behindCache）と色が食い違って境界が浮く
-    // ため、表層の透光グラデーションは drawOverWorld 側で毎フレーム水面基準に滑らかに重ねる。
+    // ため、液面近くほど青く深部ほど透明に近づくグラデーションは drawOverWorld 側で毎フレーム水面基準に重ねる。
     const paint = (cells) => {
-        cctx.fillStyle = WATER_FILL;
+        cctx.fillStyle = WATER_DEEP_FILL;
         for (const [r, c] of cells) {
             cctx.clearRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
             const level = map.getWaterPaintTopY(r, c);
@@ -152,7 +172,7 @@ export function createWaterRenderer(env) {
     };
 
     const paintBehind = (cells) => {
-        bctx.fillStyle = WATER_BEHIND_FILL;
+        bctx.fillStyle = WATER_DEEP_FILL;
         for (const [r, c] of cells) {
             bctx.clearRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
             // 隣の水の液面から下だけ敷く（水際の岩で液面より上まで青くしない）
@@ -345,10 +365,13 @@ export function createWaterRenderer(env) {
             if (sw > 0 && sh > 0) ctx.drawImage(cache, sx, sy, sw, sh, sx, sy, sw, sh);
 
             // 画面内の水面セグメントを集める。waterKind が水面のあいだ横へ伸ばすだけ。
-            // 液面（平均水位）は waterSurfaceY に焼いてあるので計算し直さない
+            // 液面（平均水位）は waterSurfaceY に焼いてあるので計算し直さない。
+            // 水面が画面上端のすぐ外へスクロールアウトしても表層グラデーションが途切れないよう、
+            // 収集開始行だけ WATER_GRADIENT_DEPTH ぶん上へ広げる。
             const startCol = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
             const endCol = Math.min(map.cols - 1, Math.ceil((camX + CANVAS_WIDTH) / TILE_SIZE) + 1);
             const startRow = Math.max(0, Math.floor((camY - 16) / TILE_SIZE));
+            const gradStartRow = Math.max(0, Math.floor((camY - WATER_GRADIENT_DEPTH - 16) / TILE_SIZE));
             const endRow = Math.min(map.rows - 1, Math.ceil((camY + CANVAS_HEIGHT + 16) / TILE_SIZE));
 
             // 泡のマスの真下の水面には線を引かない。泡は水として塗っているので、その下の水面は
@@ -356,7 +379,7 @@ export function createWaterRenderer(env) {
             const lineAt = (r, c) => map.isWaterSurface(r, c) && !map.isWaterFoam(r - 1, c);
             const segments = [];
             const visited = new Set();
-            for (let r = startRow; r <= endRow; r++) {
+            for (let r = gradStartRow; r <= endRow; r++) {
                 for (let c = startCol; c <= endCol; c++) {
                     if (visited.has(r * map.cols + c)) continue;
                     if (!lineAt(r, c)) continue;
@@ -371,7 +394,7 @@ export function createWaterRenderer(env) {
 
             // 各セグメントを平均水位で水平に描く（2020年代: 水面グロー＋コースティクス）
             // テスト用の簡易モック ctx（save 未実装・水面パス数を moveTo で計測）にも配慮し、
-            // 水面パス自体は1本のまま shadowBlur で光彩を与え、コースティクスは fillRect で重ねる。
+            // 水面パス自体は1本のまま shadowBlur で光彩を与え、グラデーション＆コースティクスは fillRect で重ねる。
             const prevShadowBlur = ctx.shadowBlur;
             const prevShadowColor = ctx.shadowColor;
             ctx.shadowColor = '#3CE8FF';
@@ -380,6 +403,7 @@ export function createWaterRenderer(env) {
             ctx.lineWidth = WATER_SURFACE_LINE_WIDTH;
             ctx.beginPath();
             for (const seg of segments) {
+                if (seg.r < startRow) continue;
                 const avgY = map.getSurfaceY(seg.r, seg.c0);
                 const x0 = seg.c0 * TILE_SIZE;
                 const x1 = (seg.c1 + 1) * TILE_SIZE;
@@ -392,40 +416,44 @@ export function createWaterRenderer(env) {
             ctx.shadowBlur = prevShadowBlur || 0;
             ctx.shadowColor = prevShadowColor || 'transparent';
 
-            // 2026年版 水面基準の滑らかな表層透光グラデーション＆多層コースティクス（fillRect のみで描画契約厳守）
-            // 毎フレーム現在の水面（segments）から下方向へ、岩で遮られていない連続水セルだけに重ねるため、
-            // 水位変動や水中に沈んだ陸地があっても絶対にまだら・縦縞にならず、岩の面取りともズレない。
+            // 2026年版 液面基準の滑らかな透明感グラデーション＆多層コースティクス（fillRect のみで描画契約厳守）
+            // 液面近くは澄んだアクアブルーで、液面から遠ざかるに従って青みが薄くなり透明（WATER_DEEP_FILL）へ溶け込む。
+            // 水中に沈んだ陸地（岩）を挟んでも同じ水深は水平一直線に揃い、乾いた空気の空洞を挟んだ下の別池だけ遮断する。
+            const viewTop = camY;
+            const viewBottom = camY + CANVAS_HEIGHT;
             for (const seg of segments) {
                 const avgY = map.getSurfaceY(seg.r, seg.c0);
                 const x0 = seg.c0 * TILE_SIZE;
                 const x1 = (seg.c1 + 1) * TILE_SIZE;
                 const widthCols = seg.c1 - seg.c0 + 1;
-                // 水面から直下に光が届いている列（途中に岩があればそこで遮断する）
-                const lit = new Uint8Array(widthCols);
-                lit.fill(1);
-                let litRow = Math.max(0, Math.floor(avgY / TILE_SIZE));
+                // 空気の空洞（水でも岩でもないセル）を挟むまでは同じ水塊の深さ帯として継続する
+                const open = new Uint8Array(widthCols);
+                open.fill(1);
+                let scanRow = Math.max(0, Math.floor(avgY / TILE_SIZE));
 
-                const fillLitBand = (yTop, yBot, color) => {
+                const fillDepthBand = (yTop, yBot, color) => {
                     if (yBot <= yTop) return;
                     const r0 = Math.max(0, Math.floor(yTop / TILE_SIZE));
                     const r1 = Math.min(map.rows - 1, Math.floor((yBot - 0.001) / TILE_SIZE));
                     ctx.fillStyle = color;
                     for (let r = r0; r <= r1; r++) {
-                        // litRow から r までの途中の行に岩があれば、その列は以後遮光する
-                        while (litRow < r) {
+                        while (scanRow < r) {
                             for (let idx = 0; idx < widthCols; idx++) {
-                                if (lit[idx] && map.getWaterPaintTopY(litRow, seg.c0 + idx) < 0) lit[idx] = 0;
+                                if (!open[idx]) continue;
+                                const c = seg.c0 + idx;
+                                if (map.getWaterPaintTopY(scanRow, c) < 0 && !map.isSolid(scanRow, c)) open[idx] = 0;
                             }
-                            litRow++;
+                            scanRow++;
                         }
                         const ry0 = Math.max(yTop, r * TILE_SIZE);
                         const ry1 = Math.min(yBot, (r + 1) * TILE_SIZE);
+                        if (ry1 <= viewTop || ry0 >= viewBottom) continue;
                         const h = ry1 - ry0;
                         if (h <= 0) continue;
                         let runStart = -1;
                         for (let idx = 0; idx <= widthCols; idx++) {
                             const c = seg.c0 + idx;
-                            const ok = idx < widthCols && lit[idx] && map.getWaterPaintTopY(r, c) >= 0;
+                            const ok = idx < widthCols && open[idx] && map.getWaterPaintTopY(r, c) >= 0;
                             if (ok && runStart < 0) {
                                 runStart = c;
                             } else if (!ok && runStart >= 0) {
@@ -436,10 +464,14 @@ export function createWaterRenderer(env) {
                     }
                 };
 
-                // 0) 水深に応じた表層〜中層の滑らかな透光アクアグラデーション（深層は均一なディープブルー）
-                fillLitBand(avgY + 0.5, avgY + 3.0, 'rgba(145, 245, 255, 0.22)');
-                fillLitBand(avgY + 3.0, avgY + 16.0, 'rgba(68, 220, 252, 0.13)');
-                fillLitBand(avgY + 16.0, avgY + 32.0, 'rgba(42, 188, 238, 0.065)');
+                // 0) 液面から遠ざかるほど青みが薄くなり透明に近づく 10 段階グラデーション
+                for (const band of WATER_SURFACE_BANDS) {
+                    fillDepthBand(avgY + band.d0, avgY + band.d1, band.color);
+                }
+                // 水面直下の繊細な透光シマー帯
+                fillDepthBand(avgY + 0.5, avgY + 2.8, 'rgba(160, 248, 255, 0.22)');
+
+                if (seg.r < startRow) continue;
 
                 // 1) 表層コースティクス（波と同期して揺らぐシアン光網・水セル内のみ）
                 ctx.fillStyle = 'rgba(180, 250, 255, 0.28)';
@@ -453,7 +485,7 @@ export function createWaterRenderer(env) {
                     ctx.fillRect(x, y, Math.min(w, x1 - x), 1.6);
                 }
 
-                // 2) 中層コースティクス（逆位相でゆっくり漂う深い光の揺らめき・岩で遮られていない水セルのみ）
+                // 2) 中層コースティクス（逆位相でゆっくり漂う深い光の揺らめき・水セル内のみ）
                 ctx.fillStyle = 'rgba(90, 225, 255, 0.16)';
                 const phase2 = ((28 - (this.t * 0.38) % 28)) % 28;
                 for (let x = x0 + phase2; x < x1 - 8; x += 28) {

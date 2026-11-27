@@ -745,3 +745,40 @@ test('水中に沈んだ陸地（岩）の真下や水位変動後でも水キ�
     Array.from({ length: 10 }, (_, i) => [1, i + 1]),
   );
 });
+
+test('液面から遠ざかるに従って表層グラデーションの青みが薄くなり、沈んだ陸地の下でも水平に揃う', async () => {
+  const map = makeWaterMap(`
+    ............
+    .8888888888.
+    .888####888.
+    .8888888888.
+    .8888888888.
+    .8888888888.
+    .8888888888.
+    ############
+  `);
+  const { renderer } = await rendererWithTops(map);
+  const ctx = makeFakeCtx();
+  renderer.drawOverWorld(ctx, 0, 0);
+
+  // fillRect のうち幅が 3 タイル以上（コースティクスではない深さ帯）の alpha を Y 順に拾う
+  let curStyle = '';
+  const bands = [];
+  for (const call of ctx.calls) {
+    if (call.name === 'set:fillStyle') { curStyle = String(call.args[0]); continue; }
+    if (call.name !== 'fillRect') continue;
+    const [x, y, w, h] = call.args;
+    if (w < TILE_SIZE * 3 || h < 4) continue;
+    const m = curStyle.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/);
+    if (m) bands.push({ x, y, w, alpha: Number(m[1]) });
+  }
+  assert.ok(bands.length >= 6, `深さ帯が少なすぎる: ${bands.length}`);
+  // 浅い帯（行1）のほうが深い帯（行4〜5）より青み（alpha）が濃い＝深いほど透明に近づく
+  const shallow = bands.find((b) => b.y >= TILE_SIZE && b.y < 2 * TILE_SIZE);
+  const deep = bands.find((b) => b.y >= 4 * TILE_SIZE && b.y < 5 * TILE_SIZE);
+  assert.ok(shallow && deep, '浅い帯・深い帯が両方描かれるはず');
+  assert.ok(shallow.alpha > deep.alpha, `表層(${shallow.alpha})より深層(${deep.alpha})が薄くなっていない`);
+  // 沈んだ岩（行2）の真下（行3）は全幅 10 タイル一繋がりで塗られ、縦縞にならない
+  const underRock = bands.filter((b) => b.y >= 3 * TILE_SIZE && b.y < 4 * TILE_SIZE);
+  assert.ok(underRock.length > 0 && underRock.every((b) => b.w === 10 * TILE_SIZE), '沈んだ岩の下が分断されて縦縞になっている');
+});

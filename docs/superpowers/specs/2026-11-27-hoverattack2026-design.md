@@ -162,8 +162,8 @@
 - **地形ブロック**（`src/js/world/mapRender.js`, `panelBlocks.js`）
   - 岩タイルの立体ベベル・ひび割れ陰影・地層トーン強化。要塞・工場メタルパネルの面取り・リベット・接合溝を強化（既存 `terrain-shape-drawing-invariance.test.js` の輪郭・形状契約を維持）。
 - **4 面の水**（`src/js/world/environment/water.js`）
-  - オフスクリーンキャッシュ（前景 `cache`・面取り岩背後 `behindCache`）は必ず均一な同色同濃度（`WATER_FILL` / `WATER_BEHIND_FILL`）で統一し、沈んだ陸地や水位変動によるまだら・縦縞・岩角の浮きを構造的に防止。
-  - `drawOverWorld` にて毎フレーム現在の水面（`segments`）から下方向へ、途中に岩で遮られていない連続水セルだけに 3 層の透光アクアグラデーション帯（`fillLitBand`）と 2 層コースティクスを重ねる。
+  - オフスクリーンキャッシュ（前景 `cache`・面取り岩背後 `behindCache`）は透明感の高い淡い深層色（`WATER_DEEP_FILL = 'rgba(18, 96, 166, 0.20)'`）で完全統一し、沈んだ陸地や水位変動によるまだら・縦縞・岩角の浮きを構造的に防止。
+  - `drawOverWorld` にて毎フレーム現在の水面（`segments`）から下方向 80px（8px 刻み × 10 段）へ、**液面近くほど澄んだアクアブルーで、液面から遠ざかるに従って青みが薄くなり透明（`WATER_DEEP_FILL`）へ溶け込んでいくグラデーション**（`WATER_SURFACE_BANDS`）と 2 層コースティクスを重ねる。沈んだ陸地（岩）を挟んでも同じ水深は水平一直線に揃い、乾いた空気の空洞を挟んだ下の別池だけ遮断する。
   - 滝の両縁シマー・中央白泡ストリーク・多層着水しぶき・透光ガラス気泡（芯 `fillRect` 契約維持）を追加。
 - **町・植物・雪の木・つらら・工場・要塞基地**（`src/js/world/town/enhance2026.js`, `Town.js`, `fireFx.js`, `townDamage.js`）
   - `paintParts()` 直後に `globalCompositeOperation = 'source-atop'` で輪郭の内側のみへ立体シェーディング・煉瓦目地・葉脈・雪晶・透光氷柱・金属リベットを焼き込む（`fillRect` 不使用で既存描画契約を完全維持）。
@@ -224,7 +224,7 @@
 | グレネード配色（自機緑・敵赤） | `src/js/entities/Grenade.js` | `draw()` 内の自機側グリーン定数群 |
 | HUD フォント・背景・武器選択色 | `src/js/constants/ui.js` / `src/js/ui/hud/weapons.js` | `HUD_FONT`, `HUD_BG_COLOR`, オレンジハイライト色 |
 | 4 面の草の通過削り幅・間隔 | `src/js/constants/stageProps.js` | `PLANT_PASS_CHIP_RADIUS`, `PLANT_PASS_CHIP_STEP` |
-| 4 面の水のベース色・表層透光帯 | `src/js/constants/water.js` / `src/js/world/environment/water.js` | `WATER_FILL`, `fillLitBand(...)` 深さ・アルファ |
+| 4 面の水のベース色・液面グラデーション | `src/js/world/environment/water.js` / `src/js/constants/water.js` | `WATER_DEEP_FILL`, `WATER_SURFACE_BANDS`, `WATER_FILL`（滝用） |
 | ポストエフェクト（ビネット・被弾フラッシュ） | `src/js/ui/PostFX.js` | `GRADE_BY_BACKDROP`, `_ensureVignette()` |
 | オンラインランキング URL | `src/js/constants/ui.js` | `LEADERBOARD_URL` |
 
