@@ -94,7 +94,7 @@ export const MINIMAP_OVERLAP_FADE_SPEED = 0.1;
 // 現行 HoverAttack の Leaderboard.gsheet と分離するため空にしてある（オフライン安全動作）。
 // docs/superpowers/specs/2026-11-26-hoverattack2026-gas-setup.md の手順で GAS をデプロイ後、
 // 発行された /exec URL をここへ貼り付ける。
-export const LEADERBOARD_URL = '';
+export const LEADERBOARD_URL = 'https://script.google.com/macros/s/AKfycbxHfm_whF0lphPNUY6k1uqtoJ4wBhzPDlJBGWnxZ3WLmD6WRuawQbpboaqCJx9uXrGX/exec';
 // オンラインランキングの1回の通信で待つ上限（ms）。5000 → 10000（2026-11-07）。
 // GAS の /exec は実測 3.0 / 4.3 / 5.8 秒で、5秒だと混んでいなくても時々打ち切られて
 // 「オフライン」扱いになっていた（GAS の起動の遅さと、doGet が全行を読むため。
