@@ -197,6 +197,13 @@ export const Game = {
 
         this.input = new Input(this.canvas);
 
+        // 別アプリへのフォーカス移動やタブ切替で keyup を取り逃がすのを防ぎ、
+        // プレイ中なら自機が暴走・被弾しないようポーズ（設定画面）へ遷移する。
+        window.addEventListener('blur', () => this._handleFocusLoss());
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this._handleFocusLoss();
+        });
+
         // Weekly deterministic seed: same ISO week => same stages for everyone.
         this.week = getCurrentWeek();
         this.weekSeed = this.week.seed;
@@ -248,6 +255,19 @@ export const Game = {
         audioManager.playTitleBGM();
         this._boundLoop = this.loop.bind(this);
         requestAnimationFrame(this._boundLoop);
+    },
+
+    /**
+     * ウィンドウのフォーカス喪失・タブ非表示時の安全処理。
+     * 押しっぱなし判定が残らないよう全入力をリセットし、プレイ中であればポーズ（設定画面）へ遷移する。
+     * すでにポーズ中やタイトル・ランキング等の別画面にいる場合は状態を上書きしない（冪等）。
+     */
+    _handleFocusLoss() {
+        if (this.input?.resetAll) this.input.resetAll();
+        this.shiftHold = initialHoldState();
+        if (this.gameState === 'playing') {
+            this._openSettings('playing');
+        }
     },
 
     // ==========================================

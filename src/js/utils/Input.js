@@ -109,16 +109,35 @@ export class Input {
             this._applyClientPos(this._lastClientX, this._lastClientY, false);
         });
 
-        // window レベルの mouseup は、ボタンを離した瞬間がブラウザの外
-        // （タスクバー、他アプリ、OS、Alt-Tab 中）だと発火しない。
-        // その状態でウィンドウがフォーカスを失うと mouse.left/right が
-        // true のまま固まり、撃ちっぱなしになる上 isLeftClickPressed()
-        // が二度と立たなくなる（グレネード投擲やクリックで進む画面が
-        // 全部死ぬ）。blur で強制的に離した状態に戻す。
+        // window レベルの keyup / mouseup は、キーやボタンを離した瞬間がブラウザの外
+        // （タスクバー、他アプリ、OS、Alt-Tab、通知割り込み等）だと発火しない。
+        // その状態でフォーカスを失うと、keys[code] や mouse.left/right が true のまま
+        // 固まり、横移動し続けたり撃ちっぱなしになったりする上、isLeftClickPressed() 等
+        // も壊れる。blur およびタブ非表示（visibilitychange）で一括リセットする。
         window.addEventListener('blur', () => {
-            this.mouse.left = false;
-            this.mouse.right = false;
+            this.resetAll();
         });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.resetAll();
+            }
+        });
+    }
+
+    /**
+     * フォーカス喪失・タブ非表示時に、キーおよびマウスの押下状態をすべて離した状態へ戻す。
+     * prevKeys / prevMouse / rightHoldFrames も同時に初期化し、離し判定の誤発火
+     * （右クリック長押し中のグレネード暴発等）を防ぐ。ロックオン状態（crosshairLocked）は維持する。
+     */
+    resetAll() {
+        this.keys = {};
+        this.prevKeys = {};
+        this.mouse.left = false;
+        this.mouse.right = false;
+        this.prevMouse = { left: false, right: false };
+        this.rightHoldFrames = 0;
+        this.typedChars = [];
+        this.pressedChars.clear();
     }
 
     /**
