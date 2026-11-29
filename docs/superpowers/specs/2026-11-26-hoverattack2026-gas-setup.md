@@ -35,3 +35,30 @@ Google Drive 上で `Leaderboard2026.gsheet` を開き、以下の **3つのシ�
 2. `curl -sL '<URL>' | head -c 500` で `{"ok":true,"weekId":...,"stageRankings":[...]}` が返ることを確認する。
 
 ※ URL 未設定（`''`）の間は、ローカルランキング（`hoverattack2026_*` キー）のみで安全にオフライン動作します。
+
+## 5. `clasp` でコードを更新するとき（2026-11-29 接続確認済み）
+
+手でエディタに貼り直さず、`clasp` で更新する。現行 HoverAttack 側のプロジェクト ID と取り違えないよう、必ず以下の **HoverAttack2026 専用 ID** を使うこと。
+
+- **プロジェクトID（スクリプトID）**: `1vrOVc-oBTpLrSnQJ_2XHyLahSaNRVnWTgwDyjMGGJwNrDqYparkX-PJk`
+- **本番のデプロイID**: `AKfycbxHfm_whF0lphPNUY6k1uqtoJ4wBhzPDlJBGWnxZ3WLmD6WRuawQbpboaqCJx9uXrGX`
+  （`src/js/constants/ui.js` の `LEADERBOARD_URL` に入っている `/s/<これ>/exec`）
+
+```bash
+# 作業用ディレクトリを作り、.clasp.json を置く（リポジトリ直下では作業しない）
+mkdir -p /tmp/gaspush2026 && cd /tmp/gaspush2026
+echo '{"scriptId":"1vrOVc-oBTpLrSnQJ_2XHyLahSaNRVnWTgwDyjMGGJwNrDqYparkX-PJk","rootDir":"."}' > .clasp.json
+
+clasp pull                              # 今デプロイされている中身を取得
+diff -u コード.js <リポジトリ>/gas/Code.gs  # ★ 差分を必ず見る
+
+cp <リポジトリ>/gas/Code.gs コード.js    # ★ ファイル名は「コード.js」にする（Code.gs のままだと二重定義になる）
+clasp push --force
+
+# 既存のデプロイを新バージョンに差し替える（URL は変わらない。-i を忘れないこと）
+clasp create-deployment -i AKfycbxHfm_whF0lphPNUY6k1uqtoJ4wBhzPDlJBGWnxZ3WLmD6WRuawQbpboaqCJx9uXrGX -d "変更の要約"
+```
+
+- スクリプト側のファイル名は既定の日本語名 **`コード.js`**。`Code.gs` のまま push すると別ファイルが増えて関数が二重定義になる。
+- `clasp push` だけでは本番の `/exec` に反映されない。必ず `-i <本番のデプロイID>` 付きで `create-deployment` を実行する。
+- 更新後は `curl -sL '<URL>' | head -c 500` で `{"ok":true,...}` が返ることを確認する。

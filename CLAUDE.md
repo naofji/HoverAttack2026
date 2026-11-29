@@ -109,8 +109,8 @@ npm test -- tests/xxx.test.js         # 1ファイルだけ
 
 ## オンラインランキングの GAS（`gas/Code.gs`）
 
-**`clasp` で更新できる。手でエディタに貼り直さない。** 手順・プロジェクトID・デプロイIDは
-`docs/superpowers/specs/2026-07-15-gas-setup.md` の「3b」節にある。
+**`clasp` で更新できる。手でエディタに貼り直さない。** HoverAttack2026 用の手順・プロジェクトID・デプロイIDは
+`docs/superpowers/specs/2026-11-26-hoverattack2026-gas-setup.md` の「5」節にある（現行 HoverAttack 用の `2026-07-15-gas-setup.md` の ID へ誤って push しないこと）。
 
 踏んだ落とし穴が2つあるので、触る前に必ずその節を読むこと。
 
