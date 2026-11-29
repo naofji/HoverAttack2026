@@ -215,7 +215,9 @@ export const PlayerCollision = {
                             this.stunTimer = PLAYER_STUN_DURATION;
                         }
                         this.onGround = true;
-                        this.walkFrame = 2; // Reset to standing straight
+                        // 空中から着地した瞬間だけ直立に戻す。甲板に立って歩いている間は毎フレーム
+                        // 重力で vy > 0 になりここへ入るため、無条件に 2 へ戻すと歩かず滑る
+                        if (!this.wasOnGround) this.walkFrame = 2;
                         this.vy = 0;
                     }
                 }
@@ -273,7 +275,8 @@ export const PlayerCollision = {
                             continue;
                         }
                         this.onGround = true;
-                        this.walkFrame = 2;
+                        // 母艦の甲板と同じく、すでに立って歩いている間は歩行フレームを潰さない
+                        if (!this.wasOnGround) this.walkFrame = 2;
                         this.vy = 0;
                         break; // Landed on one enemy, no need to check others
                     }
