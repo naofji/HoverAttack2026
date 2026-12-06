@@ -5,8 +5,25 @@
 import {
     COLOR_CROSSHAIR, HUD_TOP_HEIGHT, HUD_BOTTOM_HEIGHT,
     LEAD_MARKER_MIN_OFFSET, LEAD_MARKER_RADIUS, LEAD_MARKER_DASH,
+    CROSSHAIR_MG_SPREAD_PX_PER_RAD, CROSSHAIR_MG_SPREAD_MAX_PX, CROSSHAIR_MG_BLOOM_EASE,
 } from '../utils/Constants.js';
+import { nextMgShotIndex, mgMoveRatio, mgShotSpread } from '../utils/mgSpread.js';
 import { UI } from './theme.js';
+
+/**
+ * 現在のマシンガンばらつき幅（rad）に応じた照準の広がり量（px）を返す。
+ * ミサイル選択中・ドッキング中・死亡中は 0（引き締まった基準照準のまま）。
+ * 発射側（CombatActions._fireMachineGun）と完全に同じ mgSpread 関数を参照することで、
+ * 見た目の広がりと実際の弾の散り具合が必ず一致する。
+ */
+export function crosshairMgSpreadPx(player) {
+    if (!player || player.currentWeapon !== 'mg' || player.alive === false || player.docked) {
+        return 0;
+    }
+    const shot = nextMgShotIndex(player.mgStreak || 0, player.mgSinceShot ?? Infinity);
+    const spreadRad = mgShotSpread(shot, mgMoveRatio(player));
+    return Math.min(CROSSHAIR_MG_SPREAD_MAX_PX, spreadRad * CROSSHAIR_MG_SPREAD_PX_PER_RAD);
+}
 
 /**
  * クロスヘアが実際に描かれるスクリーン座標（クランプ後）を返す。
@@ -60,6 +77,7 @@ export function crosshairScreenPos(game) {
 export class Crosshair {
     constructor(game) {
         this.game = game;
+        this._displayBloom = null;
     }
 
     draw(ctx) {
@@ -72,8 +90,18 @@ export class Crosshair {
 
         const { x: mx, y: my, clampedLeft, clampedRight, clampedUp, clampedDown } = crosshairScreenPos(this.game);
 
-        const size = 12;
-        const gap = 3;
+        // マシンガン選択時は現在のばらつき幅（静止／移動／連射反動）に応じて照準を滑らかに開閉する
+        const targetBloom = crosshairMgSpreadPx(player);
+        if (this._displayBloom === null || Math.abs(targetBloom - this._displayBloom) < 0.05) {
+            this._displayBloom = targetBloom;
+        } else {
+            this._displayBloom += (targetBloom - this._displayBloom) * CROSSHAIR_MG_BLOOM_EASE;
+        }
+        const bloom = this._displayBloom;
+
+        const armLen = 9;
+        const gap = 3 + bloom;
+        const size = gap + armLen;
 
         // 色の優先順位: スナップ中/オートエイム有効(赤) > ロックオン(ピュアイエロー) > 通常(高視認性イエロー)
         const isSnapping = !!autoAimTarget;
@@ -86,7 +114,7 @@ export class Crosshair {
 
         ctx.beginPath();
         if (isSnapping || input.crosshairLocked) {
-            const r = 15; // corner radius
+            const r = 15 + bloom * 0.85; // corner radius（ばらつきに応じて外枠も広がる）
             const l = 7;  // length of the L segment
 
             // Top-Left
@@ -117,14 +145,15 @@ export class Crosshair {
             ctx.beginPath();
             for (let k = 0; k < 4; k++) {
                 const a = rot + k * (Math.PI / 2);
-                const r0 = 8, r1 = 12;
+                const r0 = 8 + bloom * 0.65;
+                const r1 = 12 + bloom * 0.65;
                 ctx.moveTo(mx + Math.cos(a) * r0, my + Math.sin(a) * r0);
                 ctx.lineTo(mx + Math.cos(a) * r1, my + Math.sin(a) * r1);
             }
             ctx.stroke();
             ctx.globalAlpha = 1;
         } else {
-            // Horizontal lines
+            // Horizontal lines（ばらつきが大きいほど中心から外側へ開く）
             ctx.moveTo(mx - size, my);
             ctx.lineTo(mx - gap, my);
             ctx.moveTo(mx + gap, my);
@@ -136,18 +165,37 @@ export class Crosshair {
             ctx.lineTo(mx, my + size);
             ctx.stroke();
 
-            // 繊細な斜めコーナーティック（arc を使わずシャープなSFレティクルに）
+            // 繊細な斜めコーナーティック（arc を使わずシャープなSFレティクルに。ばらつきに連動して開く）
+            const cOut = 9 + bloom;
+            const cLen = 2 + Math.min(3, bloom * 0.12);
             ctx.lineWidth = 1;
             ctx.globalAlpha = 0.55;
             ctx.beginPath();
             for (const sx of [-1, 1]) {
                 for (const sy of [-1, 1]) {
-                    ctx.moveTo(mx + sx * 7, my + sy * 9);
-                    ctx.lineTo(mx + sx * 9, my + sy * 9);
-                    ctx.lineTo(mx + sx * 9, my + sy * 7);
+                    ctx.moveTo(mx + sx * (cOut - cLen), my + sy * cOut);
+                    ctx.lineTo(mx + sx * cOut, my + sy * cOut);
+                    ctx.lineTo(mx + sx * cOut, my + sy * (cOut - cLen));
                 }
             }
             ctx.stroke();
+
+            // ばらつきが出ている間は拡散範囲を8角形の繊細な線分ゲージで示す（arc・setLineDash は使わない）
+            if (bloom >= 2) {
+                const ringR = gap;
+                const segSpan = 0.22;
+                ctx.lineWidth = 1;
+                ctx.globalAlpha = Math.min(0.45, 0.20 + (bloom / CROSSHAIR_MG_SPREAD_MAX_PX) * 0.25);
+                ctx.beginPath();
+                for (let k = 0; k < 4; k++) {
+                    const mid = (k * 0.5 + 0.25) * Math.PI;
+                    const a0 = mid - segSpan;
+                    const a1 = mid + segSpan;
+                    ctx.moveTo(mx + Math.cos(a0) * ringR, my + Math.sin(a0) * ringR);
+                    ctx.lineTo(mx + Math.cos(a1) * ringR, my + Math.sin(a1) * ringR);
+                }
+                ctx.stroke();
+            }
             ctx.globalAlpha = 1;
         }
 
@@ -160,13 +208,14 @@ export class Crosshair {
         this._drawLeadMarker(ctx, mx, my, color);
 
         // AUTO ラベル（オートエイム有効中のみ）／解除中は AUTO OFF
+        const labelOffset = Math.max(12, size);
         if (autoAimActive) {
             ctx.save();
             ctx.font = 'bold 9px "JetBrains Mono", monospace';
             ctx.fillStyle = '#FF3B5C';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
-            ctx.fillText('AUTO', mx + size + 3, my - size + 2);
+            ctx.fillText('AUTO', mx + labelOffset + 3, my - labelOffset + 2);
             ctx.restore();
         } else if (autoAimPaused) {
             // 右下に置くのは、真上・真横だと照準の線と重なって読みにくく、
@@ -176,7 +225,7 @@ export class Crosshair {
             ctx.fillStyle = UI.dim;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillText('AUTO OFF', mx + size + 3, my + size - 2);
+            ctx.fillText('AUTO OFF', mx + labelOffset + 3, my + labelOffset - 2);
             ctx.restore();
         }
 

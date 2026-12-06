@@ -110,11 +110,16 @@ export const PLAYER_MG_LIFETIME = 240;
 export const PLAYER_MG_BURST_SIZE = 16;
 export const PLAYER_MG_BURST_DELAY = 4; // Frames between shots in a burst
 export const PLAYER_MG_RELOAD_TIME = 60; // Frames after a burst
-export const PLAYER_MG_SPREAD = 0.12; // Spread angle in radians (approx ±7 degrees)
-// 反動のばらつき（utils/mgSpread.js）。連射の1発目は照準どおりに飛び、2発目から反動でばらつく（ユーザー指定 2026-11-07）。
-// 以前は1発目から毎発 ±PLAYER_MG_SPREAD/2 でばらけていた。ばらつきの幅は連射の発数で 0 から
-// PLAYER_MG_SPREAD まで RAMP 発かけて広がる（2発目 1/3・3発目 2/3・4発目から全幅）。いきなり全幅にすると
-// 1発目との差が唐突で反動に見えないため。初期値で、実機で見て詰める
+export const PLAYER_MG_SPREAD = 0.04; // 立ち止まり連射時の最大ばらつき幅 rad（約 ±1.15°。照準からごく小さく収まる）
+// 移動中（歩行・滑走・ホバー／空中）のマシンガンばらつき（utils/mgSpread.js）。
+// 立ち止まって狙えば高精度（PLAYER_MG_SPREAD）、動きながら撃つと適度に広がる。
+// 初版(base 0.08 / max 0.24)は少し動いただけで散りすぎたため引き締めた（実機調整）
+export const PLAYER_MG_MOVING_BASE_SPREAD = 0.04; // 全速移動中の1発目のばらつき幅 rad（約 ±1.15°）
+export const PLAYER_MG_MOVING_SPREAD = 0.15;      // 全速移動中の連射最大ばらつき幅 rad（約 ±4.3°、静止時の3.75倍）
+export const PLAYER_MG_MOVE_DEADZONE = 0.25;      // これ以下の微小速度は静止とみなす（ちょい動かし・減速端数の除外）
+export const PLAYER_MG_HOVER_MOVE_RATIO = 0.50;   // ホバー中は上下速度が 0 を跨ぐ瞬間でも最低これだけの移動扱いとする
+// 反動のばらつき（utils/mgSpread.js）。静止時は1発目が照準どおりに飛び、2発目から反動でばらつく。
+// ばらつきの幅は連射の発数で RAMP 発かけて最大幅まで広がる（2発目 1/3・3発目 2/3・4発目から全幅）。
 export const PLAYER_MG_RECOIL_RAMP = 3;
 // 引き金を離して（撃たずに）この tick 数たつと反動が収まり、次の1発はまた照準どおりに飛ぶ。
 // 押しっぱなしの連射の間隔は PLAYER_MG_BURST_DELAY（4）なので、それより長い間が空いたら「撃ち直し」とみなす。

@@ -88,6 +88,14 @@ export const MINIMAP_OVERLAP_ALPHA = 0.6;
 // （0.05 で8フレーム）
 export const MINIMAP_OVERLAP_FADE_SPEED = 0.1;
 
+// --- クロスヘアのマシンガンばらつき表示（ui/Crosshair.js） ---
+// 現在のマシンガン拡散角（rad）を照準の広がり量（px）へ換算する係数と上限。
+// 立ち止まり連射（0.04 rad）で約 +3.8px、全速移動連射（0.15 rad）で約 +14.3px 広がる。
+export const CROSSHAIR_MG_SPREAD_PX_PER_RAD = 95;
+export const CROSSHAIR_MG_SPREAD_MAX_PX = 18;
+// 1フレームあたりの追従率（0..1）。歩き始め・停止・連射の開閉を滑らかに見せる
+export const CROSSHAIR_MG_BLOOM_EASE = 0.35;
+
 // --- Online leaderboard (HoverAttack2026 / Leaderboard2026.gsheet) ---
 // 対象スプレッドシート: leaderboard_public/Leaderboard2026.gsheet
 //   doc_id: 1Dkis8fvmpBYQBNybVajdw8M3m101z_HaDlItT5cN-zs

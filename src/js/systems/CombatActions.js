@@ -26,7 +26,7 @@ import { REPAIR_KIT_HEAL } from '../entities/RepairKit.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { motionFor } from '../world/StageEnvironment.js';
 import { stepGrenade } from '../utils/grenadePhysics.js';
-import { nextMgShotIndex, mgShotSpread } from '../utils/mgSpread.js';
+import { nextMgShotIndex, mgMoveRatio, mgShotSpread } from '../utils/mgSpread.js';
 
 export const CombatActions = {
     // ==========================================
@@ -219,9 +219,9 @@ export const CombatActions = {
     _fireMachineGun(player, px, py, angle) {
         if (player.mgReloadTimer > 0 || player.mgFireTimer > 0) return;
 
-        // 反動: 連射の1発目は照準どおり、2発目から広がる（utils/mgSpread.js）
+        // 反動＆移動ばらつき: 立ち止まり時は小さく収まり、移動・ホバー中は大きく広がる（utils/mgSpread.js）
         const shot = nextMgShotIndex(player.mgStreak, player.mgSinceShot);
-        const finalAngle = angle + (Math.random() - 0.5) * mgShotSpread(shot);
+        const finalAngle = angle + (Math.random() - 0.5) * mgShotSpread(shot, mgMoveRatio(player));
         player.mgStreak = shot + 1;
         player.mgSinceShot = 0;
         // マシンガン先端（MG_MUZZLE_LENGTH）から射出し、薬莢は機関部（px, py）から排出する
