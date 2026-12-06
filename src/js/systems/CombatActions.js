@@ -21,6 +21,7 @@ import {
 import { Missile } from '../entities/Missile.js';
 import { Grenade } from '../entities/Grenade.js';
 import { PlayerBullet } from '../entities/PlayerBullet.js';
+import { BAZOOKA_MUZZLE_LENGTH, MG_MUZZLE_LENGTH } from '../entities/player/draw.js';
 import { REPAIR_KIT_HEAL } from '../entities/RepairKit.js';
 import { audioManager } from '../audio/AudioManager.js';
 import { motionFor } from '../world/StageEnvironment.js';
@@ -93,7 +94,16 @@ export const CombatActions = {
         const px = player.x + player.width / 2;
         const py = player.y + player.height / 2;
         const angle = Math.atan2(targetWorld.y - py, targetWorld.x - px);
-        const fireAngle = Math.atan2(fireWorld.y - py, fireWorld.x - px);
+        // 直進兵器（バズーカ・マシンガン）は胴体中心ではなく武装の回転中心（_weaponPivot）を起点に角度と射出位置を決める。
+        // 以前は (px, py = y + 12) から一律 12px で出していたため、肩付近(y + 6)に描かれる銃口と縦に6px以上ずれていた。
+        const pivot = typeof player._weaponPivot === 'function'
+            ? player._weaponPivot(0)
+            : { x: px, y: py };
+        const fireDx = fireWorld.x - pivot.x;
+        const fireDy = fireWorld.y - pivot.y;
+        const fireAngle = Math.hypot(fireDx, fireDy) < 1e-3
+            ? (player.facingRight ? 0 : Math.PI)
+            : Math.atan2(fireDy, fireDx);
 
         // 左クリックが離されたら通常兵器の抑制を解除する
         if (!this.input.mouse.left) {
@@ -102,8 +112,8 @@ export const CombatActions = {
 
         // Primary fire（長押し中および左クリック抑制中は通常兵器を抑制）
         if (!this.leftClickSuppress && !this.grenadeWasHeld && (this.input.mouse.left || this.input.isKeyDown('Space'))) {
-            if (player.currentWeapon === 'missile') this._fireMissile(player, px, py, fireAngle);
-            else if (player.currentWeapon === 'mg') this._fireMachineGun(player, px, py, fireAngle);
+            if (player.currentWeapon === 'missile') this._fireMissile(player, pivot.x, pivot.y, fireAngle);
+            else if (player.currentWeapon === 'mg') this._fireMachineGun(player, pivot.x, pivot.y, fireAngle);
         }
 
         // Secondary fire: Grenade（距離に応じた投擲強度）
@@ -192,10 +202,13 @@ export const CombatActions = {
         const active = this.projectiles.filter(p => p instanceof Missile && p.isPlayerOwned).length;
         if (active >= MISSILE_MAX_ON_SCREEN) return;
 
-        this.projectiles.push(new Missile(this, px + Math.cos(angle) * 12, py + Math.sin(angle) * 12, angle, true));
+        // バズーカ先端（BAZOOKA_MUZZLE_LENGTH）から射出し、見た目と出現位置を一致させる
+        const muzzleX = px + Math.cos(angle) * BAZOOKA_MUZZLE_LENGTH;
+        const muzzleY = py + Math.sin(angle) * BAZOOKA_MUZZLE_LENGTH;
+        this.projectiles.push(new Missile(this, muzzleX, muzzleY, angle, true));
         player.consumeMissile();
         player.missileCooldown = 15;
-        audioManager.playWeapon('playerMissile', px, py);
+        audioManager.playWeapon('playerMissile', muzzleX, muzzleY);
 
         if (Math.floor(player.missiles) <= 0) {
             player.currentWeapon = 'mg';
@@ -211,7 +224,10 @@ export const CombatActions = {
         const finalAngle = angle + (Math.random() - 0.5) * mgShotSpread(shot);
         player.mgStreak = shot + 1;
         player.mgSinceShot = 0;
-        this.projectiles.push(new PlayerBullet(this, px + Math.cos(angle) * 12, py + Math.sin(angle) * 12, finalAngle));
+        // マシンガン先端（MG_MUZZLE_LENGTH）から射出し、薬莢は機関部（px, py）から排出する
+        const muzzleX = px + Math.cos(angle) * MG_MUZZLE_LENGTH;
+        const muzzleY = py + Math.sin(angle) * MG_MUZZLE_LENGTH;
+        this.projectiles.push(new PlayerBullet(this, muzzleX, muzzleY, finalAngle));
         this.spawnCasing(px, py, player.facingRight);
 
         player.mgFireTimer = PLAYER_MG_BURST_DELAY;

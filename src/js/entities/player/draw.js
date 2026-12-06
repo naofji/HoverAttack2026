@@ -60,6 +60,36 @@ const CROUCH_LEG_JOINTS = [
     { isNear: true, hipX: 10, hipY: 16, kx: 15, ky: 20, fx: 11, fy: 22 },
 ];
 
+/**
+ * 武装の回転中心（自機中心 X からの前後オフセット、上端 Y からの高さ）と、
+ * 各武器の銃口先端までの距離（武装ローカル座標、y=0 軸上）。
+ * 描画（_drawBazooka / _drawMachineGun）・射出位置（CombatActions）・破片（playerParts）が
+ * 同じ基準値を共有することで、銃口先端とミサイル・弾の出現位置を一致させる
+ * （EnemyTurret の BARREL_BASE / BARREL_LENGTH と同じ設計）。
+ */
+export const WEAPON_PIVOT_X = 2;
+export const WEAPON_PIVOT_Y = 6;
+export const BAZOOKA_MUZZLE_LENGTH = 15.4; // マズルリング(x=11.6, w=3.8)の先端
+export const MG_MUZZLE_LENGTH = 13.8;      // マズルブレーキ(x=11.2, w=2.6)の先端
+
+/**
+ * バズーカとマシンガンの識別用アクセント色（描画専用パラメータ）。
+ * 派手なネオン色にすると本体やバイザーの視認性を邪魔するため（実機フィードバック）、
+ * ミリタリー装甲に馴染む落ち着いた彩度のオレンジ（バズーカ）／グリーン（マシンガン）で
+ * 最小限の差し色にとどめ、互いの色は混ぜない。
+ */
+export const BAZOOKA_ACCENT = {
+    stripe: '#CC6A24',      // 砲身側面の細いオレンジ識別ライン
+    muzzleBand: '#D4762C',  // マズルリングの控えめなオレンジ帯
+    scopeLens: '#C47B34',   // 上部照準レンズ（緑を排して落ち着いたオレンジ系）
+};
+
+export const MG_ACCENT = {
+    scopeBody: '#3E9B5C',   // 前方スコープの落ち着いたグリーン帯
+    scopeLens: '#5AC478',   // スコープ前面レンズ（発光ぼかし無しでバイザーと干渉させない）
+    magStripe: '#3A8854',   // ボックスマガジンの控えめなグリーン帯
+};
+
 export const PlayerDraw = {
     draw(ctx) {
         if (!this.alive) return;
@@ -654,37 +684,56 @@ export const PlayerDraw = {
     },
 
     /**
+     * 武装の回転中心（ワールド座標）。
+     * 描画・射撃（CombatActions）・照準角の計算で同じ点を使うことで、
+     * 銃身の向きとミサイル・弾の射出位置のずれを防ぐ。
+     * @param {number} [crouchOffset=0]
+     * @param {boolean} [rounded=false] 描画時は Math.round(x/y) 基準で揃える
+     */
+    _weaponPivot(crouchOffset = 0, rounded = false) {
+        const baseX = rounded ? Math.round(this.x) : this.x;
+        const baseY = rounded ? Math.round(this.y) : this.y;
+        return {
+            x: baseX + this.width / 2 + (this.facingRight ? WEAPON_PIVOT_X : -WEAPON_PIVOT_X),
+            y: baseY + WEAPON_PIVOT_Y + crouchOffset,
+        };
+    },
+
+    /**
      * 武装の向き（機体ローカル、ラジアン）。
      * 描画と破片生成の両方から使うので、ここが唯一の計算箇所。
-     * 照準情報が取れない場合（テスト等）は水平前方を返す。
+     * Auto Aim 発動中は実際の射撃先（autoAimLeadPoint / autoAimTarget）を向き、
+     * 銃身と弾道が食い違わないようにする。照準情報が取れない場合（テスト等）は水平前方を返す。
      * @param {number} crouchOffset
      */
     _aimAngle(crouchOffset) {
         const input = this.game && this.game.input;
-        if (!input || typeof input.getTargetWorld !== 'function') return 0;
+        const targetWorld = this.game?.autoAimLeadPoint
+            || this.game?.autoAimTarget
+            || (input && typeof input.getTargetWorld === 'function' ? input.getTargetWorld(this.game.camera) : null);
+        if (!targetWorld) return 0;
 
-        const targetWorld = input.getTargetWorld(this.game.camera);
-        const cx = Math.round(this.x) + this.width / 2;
-        const cy = Math.round(this.y) + 6 + crouchOffset;
-        const raw = Math.atan2(targetWorld.y - cy, targetWorld.x - cx);
+        const pivot = this._weaponPivot(crouchOffset, true);
+        const dx = targetWorld.x - pivot.x;
+        const dy = targetWorld.y - pivot.y;
+        if (Math.hypot(dx, dy) < 1e-3) return 0;
+        const raw = Math.atan2(dy, dx);
         return this.facingRight ? raw : Math.PI - raw;
     },
 
     _drawBazooka(ctx, x, y, crouchOffset) {
-        const cx = x + this.width / 2;
-        const cy = y + 6 + crouchOffset;
+        const pivotX = x + this.width / 2 + (this.facingRight ? WEAPON_PIVOT_X : -WEAPON_PIVOT_X);
+        const pivotY = y + WEAPON_PIVOT_Y + crouchOffset;
         const rawAngle = this._aimAngle(crouchOffset);
 
         ctx.save();
-        if (this.facingRight) {
-            ctx.translate(cx + 2, cy);
-        } else {
-            ctx.translate(cx - 2, cy);
+        ctx.translate(pivotX, pivotY);
+        if (!this.facingRight) {
             ctx.scale(-1, 1);
         }
         ctx.rotate(rawAngle);
 
-        // 2026年版 ソリッドシューター風ミリタリー・バズーカ
+        // 2026年版 ソリッドシューター風ミリタリー・バズーカ（オレンジ識別ライン仕様）
         const hasGrad = typeof ctx.createLinearGradient === 'function';
         if (hasGrad) {
             const g = ctx.createLinearGradient(0, -2.8, 0, 2.8);
@@ -695,7 +744,7 @@ export const PlayerDraw = {
         } else {
             ctx.fillStyle = '#4F5753';
         }
-        // 無骨な円筒砲身
+        // 無骨な円筒砲身（中心軸 y=0）
         ctx.fillRect(-8.5, -2.4, 22.5, 4.8);
         // 大型ラッパ型バックブラスト排気口
         ctx.fillStyle = '#28302E';
@@ -706,40 +755,42 @@ export const PlayerDraw = {
         ctx.lineTo(-8.0, 2.2);
         ctx.closePath();
         ctx.fill();
-        // 先端の厚肉マズルリング
+        // 砲身側面の細いオレンジ識別ライン（控えめな彩度・幅で武装判別だけ効かせる）
+        ctx.fillStyle = BAZOOKA_ACCENT.stripe;
+        ctx.fillRect(-7.2, -0.55, 18.4, 1.1);
+        // 中央の補強バンド（本体同系色のガンメタルに戻してオレンジ過多を避ける）
+        ctx.fillStyle = '#5E6862';
+        ctx.fillRect(-3.0, -3.1, 5.8, 6.2);
+        // 先端の厚肉マズルリング（先端 x = 11.6 + 3.8 = 15.4 = BAZOOKA_MUZZLE_LENGTH）
         ctx.fillStyle = '#2B3330';
         ctx.fillRect(11.6, -3.1, 3.8, 6.2);
-        ctx.fillStyle = '#BAC4BE';
-        ctx.fillRect(12.2, -2.6, 1.0, 5.2);
-        // 中央の補強バンド＆砲身上面ハイライト
-        ctx.fillStyle = '#6A746E';
-        ctx.fillRect(-3.0, -3.1, 5.8, 6.2);
+        ctx.fillStyle = BAZOOKA_ACCENT.muzzleBand;
+        ctx.fillRect(12.4, -2.5, 1.2, 5.0);
+        // 砲身上面ハイライト
         ctx.fillStyle = '#CFD8D2';
-        ctx.fillRect(-7.5, -2.0, 18.5, 0.8);
-        // 上部光学スコープ（照準レンズ発光）
+        ctx.fillRect(-7.5, -2.2, 18.5, 0.7);
+        // 上部照準ユニット（頭部バイザー x<=15.2 と重ならない前方 x=5.4..9.0 に配置）
         ctx.fillStyle = '#252D2B';
-        ctx.fillRect(-1.5, -4.6, 4.8, 1.7);
-        ctx.fillStyle = '#44FF88';
-        ctx.fillRect(2.4, -4.3, 1.1, 1.1);
+        ctx.fillRect(5.4, -3.6, 3.6, 1.3);
+        ctx.fillStyle = BAZOOKA_ACCENT.scopeLens;
+        ctx.fillRect(8.1, -3.4, 0.8, 0.9);
 
         ctx.restore();
     },
 
     _drawMachineGun(ctx, x, y, crouchOffset) {
-        const cx = x + this.width / 2;
-        const cy = y + 6 + crouchOffset;
+        const pivotX = x + this.width / 2 + (this.facingRight ? WEAPON_PIVOT_X : -WEAPON_PIVOT_X);
+        const pivotY = y + WEAPON_PIVOT_Y + crouchOffset;
         const rawAngle = this._aimAngle(crouchOffset);
 
         ctx.save();
-        if (this.facingRight) {
-            ctx.translate(cx + 2, cy);
-        } else {
-            ctx.translate(cx - 2, cy);
+        ctx.translate(pivotX, pivotY);
+        if (!this.facingRight) {
             ctx.scale(-1, 1);
         }
         ctx.rotate(rawAngle);
 
-        // 2026年版 GAT-22 風ヘビィマシンガン
+        // 2026年版 GAT-22 風ヘビィマシンガン（控えめな前方グリーンスコープ仕様）
         const hasGrad = typeof ctx.createLinearGradient === 'function';
         if (hasGrad) {
             const g = ctx.createLinearGradient(0, -2.6, 0, 3.0);
@@ -753,32 +804,36 @@ export const PlayerDraw = {
         // 太めの角型機関部（レシーバー＋上部キャリングレール）
         ctx.beginPath();
         ctx.moveTo(-4.8, -1.8);
-        ctx.lineTo(6.2, -2.6);
-        ctx.lineTo(6.8, 2.6);
+        ctx.lineTo(6.2, -2.5);
+        ctx.lineTo(6.8, 2.5);
         ctx.lineTo(-4.8, 2.4);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = '#C6D0CA';
-        ctx.fillRect(-3.5, -2.1, 9.0, 0.8);
+        ctx.fillRect(-3.5, -2.1, 9.0, 0.7);
 
-        // 下部へ伸びる太短バレル＋大型スリット付きマズルブレーキ
+        // 中心軸 y=0 に揃えたバレル＋スリット付きマズルブレーキ（先端 x = 11.2 + 2.6 = 13.8 = MG_MUZZLE_LENGTH）
         ctx.fillStyle = '#363E3C';
-        ctx.fillRect(6.2, -1.5, 5.8, 2.8);
+        ctx.fillRect(6.2, -1.4, 5.8, 2.8);
         ctx.fillStyle = '#222826';
-        ctx.fillRect(11.2, -2.0, 2.6, 3.8);
+        ctx.fillRect(11.2, -1.9, 2.6, 3.8);
         ctx.fillStyle = '#ABB6B0';
-        ctx.fillRect(12.2, -1.4, 0.9, 2.6);
+        ctx.fillRect(12.2, -1.3, 0.9, 2.6);
 
-        // GAT-22 の特徴: 下部に突き出た無骨な大型ボックスマガジン＆フォアグリップ
+        // GAT-22 の特徴: 下部に突き出た無骨な大型ボックスマガジン（控えめな緑の識別帯）
         ctx.fillStyle = '#2D3532';
         ctx.fillRect(-0.5, 2.2, 4.2, 4.4);
-        ctx.fillStyle = '#6A7470';
-        ctx.fillRect(0.2, 2.8, 2.8, 1.0);
-        // 上部アイアンサイト＆照準レンズ点
-        ctx.fillStyle = '#222826';
-        ctx.fillRect(1.0, -3.7, 3.2, 1.3);
-        ctx.fillStyle = '#FFAA33';
-        ctx.fillRect(2.8, -3.4, 1.0, 0.8);
+        ctx.fillStyle = MG_ACCENT.magStripe;
+        ctx.fillRect(0.3, 3.2, 2.6, 1.0);
+
+        // 前方スコープ（pivotX=10 に対し x=5.4..9.6 → 機体ローカル x=15.4..19.6。
+        // 頭部ターレットバイザー x<=15.2 より前へ出して重なりを防ぎ、発光ぼかしも省く）
+        ctx.fillStyle = '#232C28';
+        ctx.fillRect(5.4, -3.2, 4.2, 1.8);
+        ctx.fillStyle = MG_ACCENT.scopeBody;
+        ctx.fillRect(5.8, -2.9, 2.7, 0.9);
+        ctx.fillStyle = MG_ACCENT.scopeLens;
+        ctx.fillRect(8.5, -2.9, 0.9, 1.1);
 
         ctx.restore();
     },

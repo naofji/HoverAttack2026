@@ -4,6 +4,7 @@
 // 頭部とバイザーは1パーツにまとめてある（別々に飛ぶと顔が割れて見えるため）。
 
 import { segmentPart } from './shapes.js';
+import { WEAPON_PIVOT_X, WEAPON_PIVOT_Y } from '../player/draw.js';
 
 /**
  * しゃがみ/ホバーで動かない部品。x, y はパーツ中心。
@@ -51,8 +52,8 @@ export function playerWeaponParts(player) {
     const crouchOffset = 0;
     const angle = player._aimAngle(crouchOffset);
     // _drawBazooka / _drawMachineGun の回転中心（ローカル座標）
-    const pivotX = player.width / 2 + 2;
-    const pivotY = 6 + crouchOffset;
+    const pivotX = player.width / 2 + WEAPON_PIVOT_X;
+    const pivotY = WEAPON_PIVOT_Y + crouchOffset;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
 
