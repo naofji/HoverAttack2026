@@ -12,7 +12,7 @@ import { Player } from '../src/js/entities/Player.js';
 import { makeMap, flatFloorRows } from './helpers/enemy-world.js';
 import {
   MISSILE_INITIAL_COUNT, GRENADE_INITIAL_COUNT, PLAYER_MG_BURST_SIZE,
-  OVERDRIVE_DURATION, OVERDRIVE_MAX_DURATION,
+  OVERDRIVE_DURATION, OVERDRIVE_MAX_DURATION, OVERDRIVE_DAMAGE_SCALE, PLAYER_MAX_HP,
 } from '../src/js/utils/Constants.js';
 import { shouldStartMGReload } from '../src/js/utils/mgReload.js';
 
@@ -125,4 +125,25 @@ test('効果時間は 30〜45秒の範囲に収まる（normal 0.8x / newtype 1.
   const normalSec = OVERDRIVE_DURATION / (60 * 0.8);
   assert.ok(newtypeSec >= 30 && newtypeSec <= 45, `newtype で ${newtypeSec}秒`);
   assert.ok(normalSec >= 30 && normalSec <= 45, `normal で ${normalSec}秒`);
+});
+
+test('オーバードライブ中は自機の被ダメージが半減し、切れると元に戻る（完全無敵にはしない）', () => {
+  assert.equal(OVERDRIVE_DAMAGE_SCALE, 0.5);
+  const p = makePlayer();
+  p.overdriveTimer = 300;
+  p.takeDamage(20);
+  assert.equal(p.hp, PLAYER_MAX_HP - 20 * OVERDRIVE_DAMAGE_SCALE, 'オーバードライブ中の被ダメージが半減していない');
+
+  // 切れたら通常ダメージに戻る
+  p.overdriveTimer = 0;
+  const hpBefore = p.hp;
+  p.takeDamage(20);
+  assert.equal(p.hp, hpBefore - 20, 'オーバードライブ終了後に通常ダメージへ戻っていない');
+
+  // 半減ダメージでも HP が 0 以下になれば撃破される
+  const pFatal = makePlayer();
+  pFatal.overdriveTimer = 300;
+  pFatal.hp = 10;
+  pFatal.takeDamage(20);
+  assert.equal(pFatal.alive, false, '半減後の致死ダメージで撃破されていない');
 });

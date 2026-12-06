@@ -12,6 +12,7 @@ import {
     BURST_FUEL_CONSUMPTION, BURST_MIN_FUEL, HOVER_FUEL_RECOVERY, HOVER_FUEL_RECOVERY_BOOST,
     HOVER_COOLDOWN_AFTER_BURST,
     PLAYER_MAX_HP, PLAYER_INITIAL_LIVES, PLAYER_RESPAWN_INVINCIBLE_FRAMES, EXTRA_LIFE_FLASH_FRAMES,
+    OVERDRIVE_DAMAGE_SCALE,
     MISSILE_INITIAL_COUNT, GRENADE_INITIAL_COUNT,
     PLAYER_MG_BURST_SIZE, PLAYER_MG_RELOAD_TIME, MG_RELOAD_THRESHOLD_DEFAULT,
     DOCK_HP_RATE, DOCK_MISSILE_RATE, DOCK_GRENADE_RATE, DOCK_FUEL_RATE,
@@ -449,7 +450,9 @@ export class Player {
         // 経路ごとに手当てせずここ1箇所で止められる
         if (this.game.debugInvincible) return;
 
-        this.hp -= amount;
+        // オーバードライブ有効中は自機の被ダメージを半減（OVERDRIVE_DAMAGE_SCALE）
+        const dealt = this.overdriveActive ? amount * OVERDRIVE_DAMAGE_SCALE : amount;
+        this.hp -= dealt;
         this.game.spawnHeavyDamage(this.x + this.width / 2, this.y + this.height / 2);
         if (this.hp <= 0) {
             this.die();
