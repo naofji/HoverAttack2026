@@ -67,3 +67,41 @@ test('WALL OF FAME の TRY は名前と国旗の右側に置く', () => {
     assert.ok(tryCall && nameCall);
     assert.ok(tryCall.args[1] > nameCall.args[1], 'TRY が名前より左にある');
 });
+
+import { RANKING_COLUMNS, RANKING_TABLE_WIDTH } from '../src/js/ui/screens/layout.js';
+import { CANVAS_WIDTH } from '../src/js/utils/Constants.js';
+
+test('週間ランキングの列見出しと最大桁データ（特に MISSION と TIME）が重ならず十分な余白がある', () => {
+    // Orbitron 800 13px（見出し）と Azeret Mono 700 16px（本文）のワイド幅を保守的に 12.5px / 12px として検証
+    const maxBody = {
+        rank: '20.',
+        score: '9999999',
+        name: 'WWWWWWWWWW',
+        flag: '·····',
+        tries: 'T99',
+        mission: '7',
+        time: '99:59.99',
+    };
+    const span = (col, str, charW) => {
+        const w = str.length * charW;
+        return col.align === 'right' ? [col.x - w, col.x] : [col.x, col.x + w];
+    };
+
+    for (let i = 0; i < RANKING_COLUMNS.length - 1; i++) {
+        const a = RANKING_COLUMNS[i];
+        const b = RANKING_COLUMNS[i + 1];
+        const [, aHeadR] = span(a, a.label, 12.5);
+        const [bHeadL] = span(b, b.label, 12.5);
+        assert.ok(bHeadL - aHeadR >= 16,
+            `見出し ${a.label}(右端${aHeadR}) と ${b.label}(左端${bHeadL}) が近すぎる`);
+
+        const [, aBodyR] = span(a, maxBody[a.key], 12);
+        const [bBodyL] = span(b, maxBody[b.key], 12);
+        assert.ok(bBodyL - aBodyR >= 24,
+            `データ ${a.key}(右端${aBodyR}) と ${b.key}(左端${bBodyL}) が近すぎる`);
+    }
+
+    // パネル枠（左右パディング 28px ずつ）も含めて画面幅に余裕で収まること
+    assert.ok(RANKING_TABLE_WIDTH + 56 <= CANVAS_WIDTH,
+        `ランキング表(${RANKING_TABLE_WIDTH + 56}) が画面幅(${CANVAS_WIDTH}) を超えている`);
+});

@@ -22,22 +22,25 @@ import { SPACE } from '../theme.js';
  */
 // 関連する列は寄せ、グループ間だけ空ける（順位＋スコア / 名前＋地域 / 到達＋時間）。
 // 等間隔に散らすと、どの値がどの値と対になるのか読み取りにくい。
+//
+// HoverAttack2026 で見出しに Orbitron（ワイド体）、本文に Azeret Mono（約 12px/字）を
+// 採用したことで、旧 632px 幅では MISSION(552) と TIME(632・8字≒96px) が重なっていた。
+// 16:9（1366px）の横幅を活かして表幅を 848px（パネル込み 904px）へ広げ、
+// すべての列見出し・最大桁データ間に十分な余白を確保する。
 export const RANKING_COLUMNS = [
-    { key: 'rank', label: 'RANK', x: 31, align: 'right' },
-    { key: 'score', label: 'SCORE', x: 130, align: 'right' },
-    { key: 'name', label: 'NAME', x: 226, align: 'left' },
-    { key: 'flag', label: 'REGION', x: 354, align: 'left' },
+    { key: 'rank', label: 'RANK', x: 48, align: 'right' },
+    { key: 'score', label: 'SCORE', x: 176, align: 'right' },
+    { key: 'name', label: 'NAME', x: 244, align: 'left' },
+    { key: 'flag', label: 'REGION', x: 404, align: 'left' },
     // TRY は「そのランがどう終わったか」の仲間なので MISSION / TIME と並べる。
-    // 当初は名前と国旗の隙間（x=346・small）に押し込んでいたが、名前列に
-    // ぶら下がって見えて浮いた（実機の指摘）。国旗(354 左揃え)から十分離れた
-    // 470 に右揃えで置くと、470→552→632 と 82/80px のほぼ等間隔になり、
-    // 3列が1つのまとまりとして読める。
-    { key: 'tries', label: 'TRY', x: 470, align: 'right' },
-    { key: 'mission', label: 'MISSION', x: 552, align: 'right' },
-    { key: 'time', label: 'TIME', x: 632, align: 'right' },
+    // 国旗(404 左揃え・見出し REGION ≒ 480)から十分離れた 564 に置き、
+    // MISSION(696)・TIME(848) と十分な余白を保って 3 列のまとまりにする。
+    { key: 'tries', label: 'TRY', x: 564, align: 'right' },
+    { key: 'mission', label: 'MISSION', x: 696, align: 'right' },
+    { key: 'time', label: 'TIME', x: 848, align: 'right' },
 ];
 
-export const RANKING_TABLE_WIDTH = 632;
+export const RANKING_TABLE_WIDTH = 848;
 
 /**
  * 常にこの数だけ枠を描き、記録が無い行は空欄で埋める。
@@ -48,20 +51,17 @@ export const RANKING_SLOTS = 20;
 
 /** Wall of Fame の1週ブロック内の列。ランキング表と同じ理由で座標指定にする。 */
 export const FAME_COLUMNS = [
-    { key: 'rank', x: 24, align: 'right' },
-    { key: 'score', x: 130, align: 'right' },
-    { key: 'name', x: 162, align: 'left' },
-    { key: 'flag', x: 292, align: 'left' },
-    // TRY はブロックの右端。名前(162 左揃え・最大10文字≒258)と
-    // 国旗(292 左揃え)の隙間に入れると、週ランキング表で一度やって
-    // 「名前にぶら下がって浮く」と言われた形になる。国旗の右へ出すために
-    // ブロック幅を 330→366 に広げた（2列で 788px。16:9化 (1366px) の画面は
-    // もちろん、当時の 4:3 (1024px) の画面にも収まっていた値なので、
-    // 横に広がった今回はさらに余裕がある）。
-    { key: 'tries', x: 366, align: 'right' },
+    { key: 'rank', x: 28, align: 'right' },
+    { key: 'score', x: 142, align: 'right' },
+    { key: 'name', x: 176, align: 'left' },
+    { key: 'flag', x: 320, align: 'left' },
+    // TRY はブロックの右端。Azeret Mono の最大 10 文字名(176+120=296)と
+    // 国旗(320 左揃え)の間に余裕を持たせ、国旗の右 396 へ右揃えで置く
+    // （2列＋余白で 840px、カード枠込みでも 1024px / 1366px に余裕で収まる）。
+    { key: 'tries', x: 396, align: 'right' },
 ];
 
-export const FAME_BLOCK_WIDTH = 366;
+export const FAME_BLOCK_WIDTH = 396;
 
 /** パネル見出し帯の高さ（theme.drawPanel と揃える）＋内側の余白。 */
 export const PANEL_HEAD = 36;
