@@ -9,7 +9,7 @@ import { MissileKit } from '../src/js/entities/MissileKit.js';
 import { OverdriveKit } from '../src/js/entities/OverdriveKit.js';
 import { Player } from '../src/js/entities/Player.js';
 import {
-  MISSILE_INITIAL_COUNT, OVERDRIVE_DURATION, OVERDRIVE_MAX_DURATION,
+  MISSILE_INITIAL_COUNT, GRENADE_INITIAL_COUNT, OVERDRIVE_DURATION, OVERDRIVE_MAX_DURATION,
   ATTACKER_HEAVY_OVERDRIVE_CHANCE,
   ATTACKER_HEAVY_OVERDRIVE_CHANCE_LATE, OVERDRIVE_LATE_MISSION,
 } from '../src/js/utils/Constants.js';
@@ -25,6 +25,7 @@ const FLOOR_Y = 20 * 16 - 24;
 function makeStubPlayer() {
   return {
     missiles: 3,
+    grenades: 2,
     overdriveTimer: 0,
     overdriveMaxTimer: 0,
     get overdriveActive() { return this.overdriveTimer > 0; },
@@ -39,6 +40,16 @@ test('拾うとミサイルが満タンになる（通常のキットと同じ�
   const p = makeStubPlayer();
   new OverdriveKit({}, 0, 0).onPickup(p);
   assert.equal(p.missiles, MISSILE_INITIAL_COUNT);
+});
+
+test('拾うとグレネードも満タン補給される（通常のミサイルキットでは増えない）', () => {
+  const pOverdrive = makeStubPlayer();
+  new OverdriveKit({}, 0, 0).onPickup(pOverdrive);
+  assert.equal(pOverdrive.grenades, GRENADE_INITIAL_COUNT);
+
+  const pMissile = makeStubPlayer();
+  new MissileKit({}, 0, 0).onPickup(pMissile);
+  assert.equal(pMissile.grenades, 2, '通常のミサイルキットでグレネードが増えてしまった');
 });
 
 test('拾うとオーバードライブが規定時間つく', () => {
@@ -84,10 +95,12 @@ test('通常のミサイルキットはオーバードライブを付けない',
 test('本物の Player に対しても効く（スタブと食い違っていない）', () => {
   const p = Object.create(Player.prototype);
   p.missiles = 0;
+  p.grenades = 0;
   p.overdriveTimer = 0;
   p.overdriveMaxTimer = 0;
   new OverdriveKit({}, 0, 0).onPickup(p);
   assert.equal(p.missiles, MISSILE_INITIAL_COUNT);
+  assert.equal(p.grenades, GRENADE_INITIAL_COUNT);
   assert.equal(p.overdriveActive, true);
 });
 

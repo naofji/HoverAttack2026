@@ -215,9 +215,10 @@
 - 敵配置の開始地点安全圏を `START_SAFE_RADIUS = 400` px（旧 `200px`）へ拡大し、探索半径 `SEARCH_TILES = 52` に拡張（`systems/startSafeZone.js`）。
 - `SpawnManager.findSpawnPosition()` で母艦 `4×2` に加え、ドッキング中自機の頭上空間（`r-3..r-4` および `headClear` ピクセル判定）が空いている位置を選ぶよう強化し、開幕直後に発進（`W`）できない天井詰まりを防止。
 
-### 6.4 オーバードライブ有効中の被ダメージ半減
+### 6.4 オーバードライブ有効中の被ダメージ半減＆取得時グレネード満タン補給
 
 - `OVERDRIVE_DAMAGE_SCALE = 0.5`（`constants/player.js`）。オーバードライブ有効中は自機の被ダメージが半分になる（`Player.takeDamage()`）。
+- `OverdriveKit.onPickup()` でミサイルに加え**グレネードも満タン（`GRENADE_INITIAL_COUNT`）へ補給**する（効果中の無限化は行わず、残弾管理の妙味は維持）。
 
 ### 6.5 7 面電磁バリアによる敵基地レーザー吸収
 

@@ -1,4 +1,4 @@
-import { OVERDRIVE_DURATION, OVERDRIVE_MAX_DURATION } from '../utils/Constants.js';
+import { OVERDRIVE_DURATION, OVERDRIVE_MAX_DURATION, GRENADE_INITIAL_COUNT } from '../utils/Constants.js';
 import { MissileKit } from './MissileKit.js';
 import { ITEM_SIZE } from './PickupItem.js';
 import { audioManager } from '../audio/AudioManager.js';
@@ -14,7 +14,9 @@ import { audioManager } from '../audio/AudioManager.js';
  */
 export class OverdriveKit extends MissileKit {
     onPickup(player) {
-        super.onPickup(player); // まず満タン。切れた後に弾が無いと詰む
+        super.onPickup(player); // まずミサイル満タン。切れた後に弾が無いと詰む
+        // グレネードも取得時に満タン補給する（効果中の無限化はせず「切り札」としての残弾管理は残す）
+        player.grenades = GRENADE_INITIAL_COUNT;
         player.overdriveTimer = Math.min(
             player.overdriveTimer + OVERDRIVE_DURATION,
             OVERDRIVE_MAX_DURATION,
