@@ -159,7 +159,6 @@ export const CONTINUE_COUNTDOWN_MS = 9000;
 export const GAMEOVER_WAIT_MS = 4000;
 
 // --- 7面クリア（全ミッション達成）時の残機ボーナス ---
-// 残機持ち越し（2026-12-07）と合わせて、生き残った分だけ最終スコアへ大きく報いる。
-// 母艦は上限5かつ喪失＝ゲームオーバーで価値が高いため自機の2倍に設定。
-export const CLEAR_BONUS_PER_ATTACKER_LIFE = 5000;
-export const CLEAR_BONUS_PER_CARRIER_LIFE = 10000;
+// タイムボーナス（速攻クリアの価値）を食わない範囲で、生き残りと母艦防衛に報いる値に設定。
+export const CLEAR_BONUS_PER_ATTACKER_LIFE = 2000;
+export const CLEAR_BONUS_PER_CARRIER_LIFE = 5000;
