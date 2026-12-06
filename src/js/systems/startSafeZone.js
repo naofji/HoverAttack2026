@@ -19,8 +19,8 @@
 import { TILE_SIZE } from '../utils/Constants.js';
 import { SHAPE_FULL } from '../utils/tileShape.js';
 
-// 元の場所から探す範囲（タイル）。安全圏の半径 200px ＝ 12.5 タイルの外まで届けばよいので、余裕を見て 40
-const SEARCH_TILES = 40;
+// 元の場所から探す範囲（タイル）。安全圏の半径 400px ＝ 25 タイルの外まで十分届くよう 52 にする
+const SEARCH_TILES = 52;
 
 /**
  * @param {object} map isSolid / tileShapeAt を持つ地図

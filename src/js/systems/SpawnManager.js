@@ -4,7 +4,7 @@
 
 import { Orb } from '../entities/Orb.js';
 import { TILE_SIZE, ENEMY_ATTACKER_TYPES, BEAM_TURRET_MISSION, START_SAFE_RADIUS,
-    ENEMY_TANK_WIDTH, ENEMY_TANK_HEIGHT, PLAYER_WIDTH, PLAYER_HEIGHT, ENEMY_DRONE_WIDTH, ENEMY_DRONE_HEIGHT,
+    CARRIER_WIDTH, ENEMY_TANK_WIDTH, ENEMY_TANK_HEIGHT, PLAYER_WIDTH, PLAYER_HEIGHT, ENEMY_DRONE_WIDTH, ENEMY_DRONE_HEIGHT,
     ENEMY_TURRET_WIDTH, ENEMY_TURRET_HEIGHT, SPIDER_SIZE,
 } from '../utils/Constants.js';
 import { standardWeaponAt, STANDARD_MG_CONFIG } from '../utils/attackerWeapon.js';
@@ -27,6 +27,9 @@ export class SpawnManager {
 
     /**
      * Find empty spawn position within a tile region.
+     * 母艦（4×2タイル）だけでなく、甲板上にドッキングした自機本体（上2タイル）と
+     * Wキーによる射出判定（player.y - 4 の headClear および飛び出し余白）まで
+     * 天井に塞がれない位置を選ぶ。
      * @param {number} startC - Start column
      * @param {number} startR - Start row
      * @param {number} searchW - Search width in tiles
@@ -35,26 +38,64 @@ export class SpawnManager {
      */
     findSpawnPosition(startC, startR, searchW, searchH) {
         const map = this.game.map;
-        for (let r = startR; r < startR + searchH; r++) {
-            for (let c = startC; c < startC + searchW; c++) {
-                // Need 3 wide x 2 tall empty space with floor below
-                if (!map.isSolid(r, c) &&
-                    !map.isSolid(r, c + 1) &&
-                    !map.isSolid(r, c + 2) &&
-                    !map.isSolid(r - 1, c) &&
-                    !map.isSolid(r - 1, c + 1) &&
-                    !map.isSolid(r - 1, c + 2) &&
-                    map.isSolid(r + 1, c) &&
-                    map.isSolid(r + 1, c + 1)) {
-                    return {
-                        x: c * TILE_SIZE,
-                        y: (r - 1) * TILE_SIZE
-                    };
+        const canLaunchAt = (r, c, extraHeadroom) => {
+            // 1) 母艦本体（幅4タイル×高さ2タイル: c..c+3, r-1..r）が空いていること
+            for (let rr = r - 1; rr <= r; rr++) {
+                for (let cc = c; cc <= c + 3; cc++) {
+                    if (map.isSolid(rr, cc)) return false;
+                }
+            }
+            // 2) ドッキング中の自機本体＋射出頭上（r-3..r-2 の c+1..c+2、余裕ありなら c..c+3 と r-4 も）が空いていること
+            const topRow = extraHeadroom ? r - 4 : r - 3;
+            const colMin = extraHeadroom ? c : c + 1;
+            const colMax = extraHeadroom ? c + 3 : c + 2;
+            for (let rr = topRow; rr <= r - 2; rr++) {
+                const c0 = (rr === r - 4) ? c + 1 : colMin;
+                const c1 = (rr === r - 4) ? c + 2 : colMax;
+                for (let cc = c0; cc <= c1; cc++) {
+                    if (map.isSolid(rr, cc)) return false;
+                }
+            }
+            // 3) CombatActions._handleDocking と同じピクセル座標で射出可能（headClear）を最終確認
+            if (typeof map.isSolidAtPixel === 'function') {
+                const carrierX = c * TILE_SIZE;
+                const carrierY = (r - 1) * TILE_SIZE;
+                // resetLevel(-10) / _handleDocking(-PLAYER_WIDTH/2) のどちらの横位置でも頭上が空いていること
+                const playerY = carrierY - PLAYER_HEIGHT;
+                const checkY = playerY - 4;
+                const leftX = carrierX + CARRIER_WIDTH / 2 - 10 + 2;
+                const rightX = carrierX + CARRIER_WIDTH / 2 + PLAYER_WIDTH / 2 - 2;
+                if (map.isSolidAtPixel(leftX, checkY) || map.isSolidAtPixel(rightX, checkY)) return false;
+                if (map.isSolidAtPixel(leftX, playerY) || map.isSolidAtPixel(rightX, playerY)) return false;
+            }
+            return true;
+        };
+
+        const hasFloor = (r, c, strict) => strict
+            ? (map.isSolid(r + 1, c + 1) && map.isSolid(r + 1, c + 2))
+            : (map.isSolid(r + 1, c) && map.isSolid(r + 1, c + 1));
+
+        // 段階1: 指定範囲内で十分な頭上余白(r-4)＋中央床あり
+        // 段階2: スタート部屋の床（下寄り）まで広げて十分な頭上余白を探す
+        // 段階3: 最小限の射出クリアランス(r-3)で探す
+        const passes = [
+            { r0: startR, r1: startR + searchH, c0: startC, c1: startC + searchW, extra: true, strictFloor: true },
+            { r0: Math.max(4, startR), r1: Math.min((map.rows || 40) - 2, startR + searchH + 8), c0: Math.max(3, startC - 2), c1: Math.min((map.cols || 40) - 5, startC + searchW + 4), extra: true, strictFloor: false },
+            { r0: Math.max(4, startR), r1: Math.min((map.rows || 40) - 2, startR + searchH + 8), c0: Math.max(3, startC - 2), c1: Math.min((map.cols || 40) - 5, startC + searchW + 4), extra: false, strictFloor: false },
+        ];
+
+        for (const p of passes) {
+            for (let r = p.r0; r < p.r1; r++) {
+                for (let c = p.c0; c < p.c1; c++) {
+                    if (hasFloor(r, c, p.strictFloor) && canLaunchAt(r, c, p.extra)) {
+                        return { x: c * TILE_SIZE, y: (r - 1) * TILE_SIZE };
+                    }
                 }
             }
         }
-        // Fallback: just place in the carved start area
-        return { x: 5 * TILE_SIZE, y: 5 * TILE_SIZE };
+
+        // フォールバック: 確実に掘られているスタート空間（4..13, 4..11）の下寄り中央に置き、頭上空間を確保
+        return { x: 6 * TILE_SIZE, y: 9 * TILE_SIZE };
     }
 
     /**
