@@ -146,6 +146,8 @@ export const ResultScreens = {
 
     drawGameClear(ctx) {
         const canvas = this.game.canvas;
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
 
         ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -153,30 +155,47 @@ export const ResultScreens = {
         ctx.fillStyle = '#00FFFF'; // Cyan for clear
         ctx.font = headingFont('title', true);
         ctx.textAlign = 'center';
-        ctx.fillText('CONGRATULATIONS!', canvas.width / 2, canvas.height / 2 - 60);
+        ctx.fillText('CONGRATULATIONS!', cx, cy - 110);
 
         ctx.fillStyle = '#FFFFFF';
         ctx.font = headingFont('sub');
-        ctx.fillText(`ALL MISSIONS CLEARED!`, canvas.width / 2, canvas.height / 2 - 20);
+        ctx.fillText('ALL MISSIONS CLEARED!', cx, cy - 70);
 
         ctx.fillStyle = '#FFFF00';
         ctx.font = tabularFont('head', true);
-        ctx.fillText(`TOTAL TIME: ${formatClock(this.game.totalTime)}`, canvas.width / 2, canvas.height / 2 + 20);
+        ctx.fillText(`TOTAL TIME: ${formatClock(this.game.totalTime)}`, cx, cy - 30);
 
+        let y = cy + 6;
         if (this.game.targetTimeBonus > 0 || this.game.slotRunning) {
             ctx.fillStyle = '#FF8800';
-            ctx.fillText(`TIME BONUS: ${this.game.currentTimeBonus.toString().padStart(6, '0')}`, canvas.width / 2, canvas.height / 2 + 50);
-        } else {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = headingFont('sub');
-            ctx.fillText(`FINAL SCORE: ${this.game.score}`, canvas.width / 2, canvas.height / 2 + 60);
-
-            ctx.fillStyle = '#888888';
-            ctx.font = headingFont('small');
-            ctx.fillText('PLEASE WAIT...', canvas.width / 2, canvas.height / 2 + 90);
+            ctx.fillText(`TIME BONUS: ${String(this.game.currentTimeBonus || 0).padStart(6, '0')}`, cx, y);
+            y += 32;
         }
 
-        this._drawStageTop5Notice(ctx, canvas.height / 2 + 120);
+        if ((this.game.targetLifeBonus || 0) > 0) {
+            ctx.fillStyle = UI.gold;
+            ctx.fillText(`LIFE BONUS: ${String(this.game.currentLifeBonus || 0).padStart(6, '0')}`, cx, y);
+            ctx.fillStyle = UI.info;
+            ctx.font = headingFont('small');
+            ctx.fillText(
+                `ATTACKER x${this.game.clearAttackerLives || 0}  +  CARRIER x${this.game.clearCarrierLives || 0}`,
+                cx, y + 22
+            );
+            ctx.font = tabularFont('head', true);
+            y += 52;
+        }
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = headingFont('sub', true);
+        ctx.fillText(`FINAL SCORE: ${this.game.score}`, cx, y + 6);
+
+        if (!this.game.slotRunning) {
+            ctx.fillStyle = '#888888';
+            ctx.font = headingFont('small');
+            ctx.fillText('PLEASE WAIT...', cx, y + 34);
+        }
+
+        this._drawStageTop5Notice(ctx, y + 66);
         ctx.textAlign = 'left';
     },
 

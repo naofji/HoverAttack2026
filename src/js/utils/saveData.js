@@ -45,7 +45,7 @@ function sanitizeSave(raw) {
     if (totalTime === null || totalTime < 0) return null;
     if (tries === null || tries < 1) return null;
     if (!Array.isArray(raw.stageResults)) return null;
-    return {
+    const out = {
         mode: raw.mode,
         missionsCompleted: Math.floor(missionsCompleted),
         score: Math.floor(score),
@@ -53,6 +53,12 @@ function sanitizeSave(raw) {
         stageResults: raw.stageResults.slice(),
         tries: Math.floor(tries),
     };
+    // 残機持ち越し（2026-12-07 追加）。旧セーブに無ければ付けず、再開時は初期値へフォールバックする
+    const playerLives = num(raw.playerLives);
+    const carrierLives = num(raw.carrierLives);
+    if (playerLives !== null && playerLives >= 1) out.playerLives = Math.floor(playerLives);
+    if (carrierLives !== null && carrierLives >= 1) out.carrierLives = Math.floor(carrierLives);
+    return out;
 }
 
 /**
@@ -105,8 +111,8 @@ export function canSave(score) {
  * セーブを作る。**コストを引いた後のスコアを持たせる。**
  * 引く前の値を保存すると、再開してセーブし直すたびに得をする穴になる。
  */
-export function makeSave({ mode, missionsCompleted, score, totalTime, stageResults }) {
-    return {
+export function makeSave({ mode, missionsCompleted, score, totalTime, stageResults, playerLives, carrierLives }) {
+    const out = {
         mode,
         missionsCompleted,
         score: score - SAVE_COST,
@@ -114,6 +120,13 @@ export function makeSave({ mode, missionsCompleted, score, totalTime, stageResul
         stageResults: Array.isArray(stageResults) ? stageResults.slice() : [],
         tries: 1,
     };
+    if (typeof playerLives === 'number' && Number.isFinite(playerLives) && playerLives >= 1) {
+        out.playerLives = Math.floor(playerLives);
+    }
+    if (typeof carrierLives === 'number' && Number.isFinite(carrierLives) && carrierLives >= 1) {
+        out.carrierLives = Math.floor(carrierLives);
+    }
+    return out;
 }
 
 /** 再挑戦のたびに呼ぶ。元を書き換えないのは、保存に失敗しても状態が壊れないように。 */

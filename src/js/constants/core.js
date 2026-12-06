@@ -157,3 +157,9 @@ export const SAVE_COST = 10000;
 export const CONTINUE_COUNTDOWN_MS = 9000;
 // セーブが無いときの従来どおりの待ち時間（main.js に直書きされていた 4000）。
 export const GAMEOVER_WAIT_MS = 4000;
+
+// --- 7面クリア（全ミッション達成）時の残機ボーナス ---
+// 残機持ち越し（2026-12-07）と合わせて、生き残った分だけ最終スコアへ大きく報いる。
+// 母艦は上限5かつ喪失＝ゲームオーバーで価値が高いため自機の2倍に設定。
+export const CLEAR_BONUS_PER_ATTACKER_LIFE = 5000;
+export const CLEAR_BONUS_PER_CARRIER_LIFE = 10000;

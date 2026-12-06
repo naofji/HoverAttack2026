@@ -170,6 +170,10 @@ export const Game = {
     missionTimer: 0,
     currentTimeBonus: 0,
     targetTimeBonus: 0,
+    currentLifeBonus: 0,
+    targetLifeBonus: 0,
+    clearAttackerLives: 0,
+    clearCarrierLives: 0,
     slotRunning: false,
     localRankIndex: -1,
     globalRankIndex: -1,
@@ -443,8 +447,12 @@ export const Game = {
         // canContinueHere() の !stageSelectRun 側の道は塞がるが、ここでも
         // 明示しておく二重の安全側（呼び出し経路が増えても再開後は必ず false）。
         this.stageSelectRun = false;
-        // resetScore = false。applyContinue が入れたスコアと累計時間を消さない
-        this.stateManager.resetLevel(false);
+        // resetScore = false。applyContinue が入れたスコア・累計時間と、セーブ時の残機を引き継ぐ
+        const saved = this.saveManager.save;
+        this.stateManager.resetLevel(false, {
+            playerLives: saved?.playerLives ?? null,
+            carrierLives: saved?.carrierLives ?? null,
+        });
         audioManager.startBGM(this.missionsCompleted);
     },
 
@@ -976,12 +984,15 @@ export const Game = {
     // ==========================================
 
     /**
-     * Advance the time-bonus count-up animation by one frame.
+     * Advance the clear-bonus count-up animation by one frame (time bonus, then stage-7 life bonus).
      * @param {boolean} resetTimerOnComplete - If true, resets stateTimer when done (used by game_clear).
      * @returns {boolean} true while the slot is still running (caller should return early).
      */
     _updateTimeBonusSlot(resetTimerOnComplete) {
         if (!this.slotRunning) return false;
+
+        const targetLife = this.targetLifeBonus || 0;
+        const currentLife = this.currentLifeBonus || 0;
 
         if (this.currentTimeBonus < this.targetTimeBonus) {
             const step = Math.max(Math.ceil((this.targetTimeBonus - this.currentTimeBonus) * 0.1), 10);
@@ -990,11 +1001,24 @@ export const Game = {
             this.score += increase;
             if (this.currentTimeBonus >= this.targetTimeBonus) {
                 this.currentTimeBonus = this.targetTimeBonus;
+                if (currentLife >= targetLife) {
+                    this.slotRunning = false;
+                    if (resetTimerOnComplete) this.stateTimer = 0;
+                }
+            }
+        } else if (currentLife < targetLife) {
+            const step = Math.max(Math.ceil((targetLife - currentLife) * 0.1), 10);
+            const increase = Math.min(step, targetLife - currentLife);
+            this.currentLifeBonus = currentLife + increase;
+            this.score += increase;
+            if (this.currentLifeBonus >= targetLife) {
+                this.currentLifeBonus = targetLife;
                 this.slotRunning = false;
                 if (resetTimerOnComplete) this.stateTimer = 0;
             }
         } else {
             this.slotRunning = false;
+            if (resetTimerOnComplete) this.stateTimer = 0;
         }
 
         return true;

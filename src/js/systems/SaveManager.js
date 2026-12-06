@@ -43,6 +43,8 @@ export class SaveManager {
             score: game.score,
             totalTime: game.totalTime,
             stageResults: game.stageResults,
+            playerLives: game.player?.lives,
+            carrierLives: game.carrier?.lives,
         });
         game.score -= SAVE_COST;
         game.runTries = 1;   // このセーブ地点への挑戦は、これが1回目

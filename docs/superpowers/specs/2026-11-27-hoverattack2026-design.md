@@ -234,6 +234,12 @@
 
 - `window.blur` / `document.visibilitychange`（`hidden`）発生時に押下中の全キー・マウス入力をリセットし、プレイ中であれば自動でポーズ（設定画面）へ遷移してループ効果音を停止する（`main.js`, `utils/Input.js`）。
 
+### 6.8 ステージクリア・途中セーブでの残機持ち越し＆7面クリア残機ボーナス
+
+- ステージクリア後の次面進行（`GameStateManager.nextMission()`）で自機（アタッカー）およびキャリアの残機をそのまま次面へ持ち越す。
+- 途中セーブ（`SaveManager.saveHere()`）でもセーブ時点の `playerLives` / `carrierLives` を保存し、コンティニュー（`continueFromSave()`）で復元する（フルリスタート・面セレクト・旧セーブ時は従来どおり初期残機 3 / 1 で開始）。
+- 7 面（全ミッション）クリア時に、残っている残機数に応じた **LIFE BONUS**（アタッカー 1 機 `5,000` 点＋キャリア 1 機 `10,000` 点、`CLEAR_BONUS_PER_ATTACKER_LIFE` / `CLEAR_BONUS_PER_CARRIER_LIFE`）をタイムボーナスに続いてカウントアップ加算し、`CONGRATULATIONS!` 画面へ内訳と `FINAL SCORE` を表示する（面別 7 面スコアには混ぜず通しスコアへ加算）。
+
 ---
 
 ## 7. テスト契約と検証体制
@@ -272,6 +278,7 @@
 | オーバードライブ被ダメージ倍率 | `src/js/constants/player.js` / `src/js/entities/Player.js` | `OVERDRIVE_DAMAGE_SCALE`, `takeDamage()` |
 | 7 面電磁バリアのレーザー吸収 | `src/js/entities/FortressBarrier.js` / `src/js/systems/CollisionManager.js` | `absorbProjectile()`, `_projectileHitPoint()`, `_updateEnemyBullets()` |
 | キャリア残機上限・HUD 残機右寄せ | `src/js/constants/player.js` / `src/js/systems/CombatActions.js` / `src/js/ui/hud/layout.js` | `CARRIER_MAX_LIVES`, `_handleDocking()`, `UNIT_COLS.lives` |
+| 7 面クリア残機ボーナス単価 | `src/js/constants/core.js` / `src/js/utils/scoring.js` | `CLEAR_BONUS_PER_ATTACKER_LIFE`, `CLEAR_BONUS_PER_CARRIER_LIFE`, `computeLifeBonus()` |
 
 ---
 

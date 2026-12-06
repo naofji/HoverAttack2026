@@ -17,11 +17,23 @@ export class GameStateManager {
     }
 
     /**
-     * Reset the level. Used by both restart and nextMission.
+     * Reset the level. Used by restart, stage select, continue, and nextMission.
      * @param {boolean} resetScore - If true, reset score and missionsCompleted (full restart)
+     * @param {{preserveLives?: boolean, playerLives?: number|null, carrierLives?: number|null}} [opts]
      */
-    resetLevel(resetScore = false) {
+    resetLevel(resetScore = false, { preserveLives = false, playerLives = null, carrierLives = null } = {}) {
         const game = this.game;
+
+        // ステージクリア後の次面進行（nextMission）や途中セーブ再開では残機を持ち越す。
+        // フルリスタート（resetScore=true）や面セレクト（preserveLives=false）では初期値へ戻す
+        const prevCarrierLives = (preserveLives && !resetScore && game.carrier && game.carrier.lives > 0)
+            ? game.carrier.lives : null;
+        const prevPlayerLives = (preserveLives && !resetScore && game.player && game.player.lives > 0)
+            ? game.player.lives : null;
+        const nextCarrierLives = (typeof carrierLives === 'number' && carrierLives > 0)
+            ? Math.floor(carrierLives) : prevCarrierLives;
+        const nextPlayerLives = (typeof playerLives === 'number' && playerLives > 0)
+            ? Math.floor(playerLives) : prevPlayerLives;
 
         if (resetScore) {
             game.score = 0;
@@ -35,6 +47,10 @@ export class GameStateManager {
         audioManager.stopTownFire();
         game.missionTimer = 0;
         game.pendingTimeBonus = 0;
+        game.currentLifeBonus = 0;
+        game.targetLifeBonus = 0;
+        game.clearAttackerLives = 0;
+        game.clearCarrierLives = 0;
         game.slotRunning = false;
         game.stageStartScore = game.score;
         game.stageTop5Time = false;
@@ -82,6 +98,8 @@ export class GameStateManager {
             game.carrier.x + game.carrier.width / 2 - 10,
             game.carrier.y - 24
         );
+        if (nextCarrierLives !== null) game.carrier.lives = nextCarrierLives;
+        if (nextPlayerLives !== null) game.player.lives = nextPlayerLives;
         game.player.docked = true;
         game.camera.follow(game.player);
         game.camera.snapToTarget();
@@ -106,9 +124,9 @@ export class GameStateManager {
         this.resetLevel(true);
     }
 
-    /** Continue to next mission (score preserved) */
+    /** Continue to next mission (score and lives preserved) */
     nextMission() {
-        this.resetLevel(false);
+        this.resetLevel(false, { preserveLives: true });
     }
 
     /** Respawn the player on carrier */

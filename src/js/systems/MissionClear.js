@@ -10,7 +10,7 @@
 
 import { ENEMY_BASE_DRAW_OVERHANG, FLAG_HEIGHT, STAGE_COUNT } from '../utils/Constants.js';
 import { Flag } from '../entities/Flag.js';
-import { buildStageResult } from '../utils/scoring.js';
+import { buildStageResult, computeLifeBonus } from '../utils/scoring.js';
 import { audioManager } from '../audio/AudioManager.js';
 
 export const MissionClear = {
@@ -39,6 +39,23 @@ export const MissionClear = {
         // Time bonus: the live decaying value at the moment of capture (see liveTimeBonus).
         this.targetTimeBonus = this.liveTimeBonus().current;
         this.currentTimeBonus = 0;
+
+        // 7面（全ミッション）クリア時のみ残機ボーナスを加算対象にする。
+        // 7面単体の面別スコアランキング（stageResult）には混ぜず、通しスコア（this.score）へ加算する
+        const allCleared = this.missionsCompleted >= STAGE_COUNT;
+        if (allCleared) {
+            this.clearAttackerLives = Math.max(0, Math.floor(this.player?.lives || 0));
+            this.clearCarrierLives = Math.max(0, Math.floor(this.carrier?.lives || 0));
+            this.targetLifeBonus = computeLifeBonus({
+                attackerLives: this.clearAttackerLives,
+                carrierLives: this.clearCarrierLives,
+            });
+        } else {
+            this.clearAttackerLives = 0;
+            this.clearCarrierLives = 0;
+            this.targetLifeBonus = 0;
+        }
+        this.currentLifeBonus = 0;
 
         // Record this stage's result (finalised: kills + flag + time bonus).
         const clearedStage = this.missionsCompleted; // already incremented above (1..STAGE_COUNT)
