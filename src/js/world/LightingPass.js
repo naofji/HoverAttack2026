@@ -779,8 +779,9 @@ export class LightingPass {
                 stampLight(ctx, noz.x, noz.y + 5, 28 * flick, '60, 215, 255', 0.28);
             }
             if (p.overdriveActive) {
+                // 機体背後の _drawOverdriveGlow を主役にしつつ、手前側は機体輪郭が霞まない控えめな金色ブルームに抑える
                 const pulse = 0.78 + 0.22 * Math.sin(t * 24);
-                stampLight(ctx, px, py, 64 * pulse, '255, 200, 60', 0.38);
+                stampLight(ctx, px, py, 48 * pulse, '255, 200, 60', 0.16);
             }
         }
 
