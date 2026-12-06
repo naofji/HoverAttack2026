@@ -580,3 +580,108 @@ test('手数は定数から導けている（HP を動かせば両方ついて�
   assert.equal(BARRIER_EMITTER_HP, PLAYER_MG_DAMAGE * BARRIER_UNIT_MG_MULT * 5,
     'マシンガン5発ぶんでない');
 });
+
+// --- 敵基地レーザー（BaseLaser）の吸収 ---
+
+import { BaseLaser } from '../src/js/entities/BaseLaser.js';
+import { CollisionManager } from '../src/js/systems/CollisionManager.js';
+import { BASE_LASER_SPEED } from '../src/js/utils/Constants.js';
+
+test('敵基地レーザーはどの位相から飛んできてもバリアをすり抜けず吸収される', () => {
+  // BASE_LASER_SPEED(12) > BARRIER_FIELD_W(6) なので、点判定だけだと 1フレームで
+  // 飛び越して素通りする位相がある。0..BASE_LASER_SPEED-1 の全オフセットで検証する
+  for (let offset = 0; offset < BASE_LASER_SPEED; offset++) {
+    const game = makeGame({ map: { width: 100, height: 100 } });
+    const b = makeBarrier(game, { c: 15, top: 4, bottom: 8 });
+    const targetY = b.fieldY + b.fieldH / 2;
+    const laser = new BaseLaser(game, b.fieldX - 120 + offset, targetY, 0);
+    game.enemyBullets = [laser];
+
+    let absorbed = false;
+    for (let f = 0; f < 30; f++) {
+      laser.update();
+      b.update();
+      if (!laser.alive) {
+        absorbed = true;
+        break;
+      }
+    }
+    assert.equal(absorbed, true, `offset=${offset} の基地レーザーがバリアをすり抜けた`);
+    assert.equal(laser.exploded, true, `offset=${offset} で exploded が立っていない`);
+    assert.equal(b.flares.length, 1, `offset=${offset} で吸収の光の輪が出ていない`);
+    assert.ok(Math.abs(b.flares[0].y - targetY) < 1, `offset=${offset} の光の輪の高さがずれている`);
+    assert.ok(game.particles.length > 0, `offset=${offset} で吸い込み粒が出ていない`);
+  }
+});
+
+test('斜めに飛ぶ敵基地レーザーも交点の高さで吸収される', () => {
+  const game = makeGame({ map: { width: 100, height: 100 } });
+  const b = makeBarrier(game, { c: 15, top: 4, bottom: 10 });
+  const cx = b.fieldX + b.fieldW / 2;
+  const expectY = b.fieldY + b.fieldH * 0.6;
+  const startX = cx - 140;
+  const startY = expectY - 70;
+  const angle = Math.atan2(expectY - startY, cx - startX);
+  const laser = new BaseLaser(game, startX, startY, angle);
+  game.enemyBullets = [laser];
+
+  for (let f = 0; f < 30 && laser.alive; f++) {
+    laser.update();
+    b.update();
+  }
+  assert.equal(laser.alive, false, '斜めの基地レーザーが吸収されていない');
+  assert.equal(b.flares.length, 1);
+  assert.ok(Math.abs(b.flares[0].y - expectY) <= 4,
+    `斜め交点の高さが大きくずれている (got=${b.flares[0].y}, want=${expectY})`);
+});
+
+test('バリアの帯より上や下を通る敵基地レーザーは吸収しない', () => {
+  const game = makeGame({ map: { width: 100, height: 100 } });
+  const b = makeBarrier(game, { c: 15, top: 4, bottom: 8 });
+  const above = new BaseLaser(game, b.fieldX - 100, b.fieldY - 24, 0);
+  const below = new BaseLaser(game, b.fieldX - 100, b.fieldY + b.fieldH + 24, 0);
+  game.enemyBullets = [above, below];
+
+  for (let f = 0; f < 25; f++) {
+    above.update();
+    below.update();
+    b.update();
+  }
+  assert.equal(above.alive, true, 'バリアの上を通るレーザーを誤吸収した');
+  assert.equal(below.alive, true, 'バリアの下を通るレーザーを誤吸収した');
+  assert.equal(b.flares.length, 0);
+});
+
+test('消えたバリアは敵基地レーザーを吸収しない', () => {
+  const game = makeGame({ map: { width: 100, height: 100 } });
+  const b = makeBarrier(game, { c: 15, top: 4, bottom: 8 });
+  b.damageEmitter('top', BARRIER_EMITTER_HP);
+  b.damageEmitter('bottom', BARRIER_EMITTER_HP);
+  const laser = new BaseLaser(game, b.fieldX - 100, b.fieldY + b.fieldH / 2, 0);
+  game.enemyBullets = [laser];
+
+  for (let f = 0; f < 25; f++) {
+    laser.update();
+    b.update();
+  }
+  assert.equal(laser.alive, true, '消えたバリアが基地レーザーを吸収してしまった');
+});
+
+test('バリアのすぐ裏に自機が居ても、CollisionManager の更新で基地レーザーは被弾前に吸収される', () => {
+  const game = makeGame({ map: { width: 100, height: 100 }, barriers: [], orbs: [] });
+  const b = makeBarrier(game, { c: 15, top: 4, bottom: 8 });
+  game.barriers = [b];
+  // バリアのすぐ右隣に自機を置く（1フレーム移動すればそのまま重なる距離）
+  const player = makePlayer(b.fieldX + b.fieldW + 2, b.fieldY + b.fieldH / 2 - 12);
+  game.player = player;
+  const laser = new BaseLaser(game, b.fieldX - 80, b.fieldY + b.fieldH / 2, 0);
+  game.enemyBullets = [laser];
+
+  const cm = new CollisionManager(game);
+  for (let f = 0; f < 20; f++) {
+    cm.update();
+  }
+  assert.equal(player.hp, 100, 'バリアの裏にいる自機が基地レーザーでダメージを受けた');
+  assert.equal(game.enemyBullets.length, 0, '基地レーザーが吸収されて消えていない');
+  assert.equal(b.flares.length, 1, 'バリアの吸収エフェクトが出ていない');
+});

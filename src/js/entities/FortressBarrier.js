@@ -42,6 +42,46 @@ function pointIn(px, py, r) {
     return px >= r.x && px <= r.x + r.width && py >= r.y && py <= r.y + r.height;
 }
 
+/**
+ * 線分 (x1, y1)→(x2, y2) と矩形 rect の交差を Liang–Barsky で判定し、
+ * 交われば重なり区間の中点 { x, y } を返す。交わらなければ null。
+ *
+ * 敵基地のレーザー（BaseLaser）は長さ 100px・速度 12px/フレームで、幅 6px のバリアを
+ * 1フレームで飛び越すため、中心1点の pointIn だけでは素通りする。線分と矩形の交差を
+ * 見ることで、取りこぼしを防ぎつつ光の輪・吸い込み粒を正確な交点高さへ出せる。
+ */
+function segmentRectHit(x1, y1, x2, y2, rect) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const left = rect.x;
+    const right = rect.x + rect.width;
+    const top = rect.y;
+    const bottom = rect.y + rect.height;
+
+    let t0 = 0;
+    let t1 = 1;
+    const clip = (p, q) => {
+        if (p === 0) return q >= 0;
+        const r = q / p;
+        if (p < 0) {
+            if (r > t1) return false;
+            if (r > t0) t0 = r;
+        } else {
+            if (r < t0) return false;
+            if (r < t1) t1 = r;
+        }
+        return true;
+    };
+
+    if (!clip(-dx, x1 - left)) return null;
+    if (!clip(dx, right - x1)) return null;
+    if (!clip(-dy, y1 - top)) return null;
+    if (!clip(dy, bottom - y1)) return null;
+
+    const tm = (t0 + t1) * 0.5;
+    return { x: x1 + dx * tm, y: y1 + dy * tm };
+}
+
 export class FortressBarrier {
     /**
      * @param {object} game
@@ -167,15 +207,7 @@ export class FortressBarrier {
             for (const proj of list || []) {
                 if (!proj.alive || proj.exploded) continue;
                 if (proj.isPlayerOwned && this._hitUnit(proj)) continue;
-                if (!this.active) continue;
-                if (!pointIn(proj.x, proj.y, this.fieldRect)) continue;
-                // 吸収。exploded を立てて、着弾の爆発と地形破壊が走らないようにする。
-                // 反射ビームは alive を落とせば帯ごと消える（＝吸われた）
-                proj.alive = false;
-                proj.exploded = true;
-                audioManager.playBarrierAbsorb(proj.x);
-                this.flares.push({ y: proj.y, age: 0 });
-                this._spawnSuckParticles(proj.y);
+                this.absorbProjectile(proj);
             }
         }
 
@@ -214,6 +246,63 @@ export class FortressBarrier {
             if (enemy.width == null) continue; // 基地など矩形を持たないものは無視
             if (overlaps(enemy, this.fieldRect)) this._turnAway(enemy);
         }
+    }
+
+    /**
+     * 飛翔体（弾・ミサイル・反射ビーム・基地レーザー）がバリアに掛かったか調べ、
+     * 当たっていれば吸収して true を返す。
+     *
+     * `update()` に加えて `CollisionManager._updateEnemyBullets()` からも呼ぶ。
+     * 敵弾・基地レーザーは CollisionManager の中で移動した直後に自機・母艦と当たるため、
+     * 移動直後にも吸収を通さないと、バリアのすぐ裏にいる自機が吸収前に被弾してしまう。
+     */
+    absorbProjectile(proj) {
+        if (!this.active || !proj || !proj.alive || proj.exploded) return false;
+        const hit = this._projectileHitPoint(proj);
+        if (!hit) return false;
+        // 吸収。exploded を立てて、着弾の爆発と地形破壊が走らないようにする。
+        // 反射ビームや基地レーザーも alive を落とせば帯ごと消える（＝吸われた）
+        proj.alive = false;
+        proj.exploded = true;
+        audioManager.playBarrierAbsorb(hit.x);
+        this.flares.push({ y: hit.y, age: 0 });
+        this._spawnSuckParticles(hit.y);
+        return true;
+    }
+
+    /**
+     * 飛翔体がバリアの帯（this.fieldRect）に触れた位置 { x, y } を返す。触れていなければ null。
+     *
+     * 基地レーザー（BaseLaser）は幅 100px・速度 12px/フレームで、幅 6px のバリアを
+     * 1フレームで飛び越すため、帯全体（後端→先端）と先端の1フレーム移動線分の両方で
+     * 交差判定する（orbInteractions.js の absorbBaseLaser と同じ方針）。
+     */
+    _projectileHitPoint(proj) {
+        const rect = this.fieldRect;
+        if (proj.isBaseLaser) {
+            const half = (proj.width || 0) * 0.5;
+            const dx = proj.dx || 0;
+            const dy = proj.dy || 0;
+            const angle = proj.angle != null ? proj.angle : Math.atan2(dy, dx);
+            const ux = half > 0 ? Math.cos(angle) : 0;
+            const uy = half > 0 ? Math.sin(angle) : 0;
+            const tx = proj.x - ux * half;
+            const ty = proj.y - uy * half;
+            const hx = proj.x + ux * half;
+            const hy = proj.y + uy * half;
+            return segmentRectHit(tx, ty, hx, hy, rect)
+                || ((dx !== 0 || dy !== 0) ? segmentRectHit(hx - dx, hy - dy, hx, hy, rect) : null);
+        }
+        if (pointIn(proj.x, proj.y, rect)) {
+            return { x: proj.x, y: proj.y };
+        }
+        if (proj.isReflectBeam && typeof proj.segments === 'function') {
+            for (const s of proj.segments()) {
+                const hit = segmentRectHit(s.x1, s.y1, s.x2, s.y2, rect);
+                if (hit) return hit;
+            }
+        }
+        return null;
     }
 
     /**

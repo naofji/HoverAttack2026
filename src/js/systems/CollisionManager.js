@@ -59,6 +59,15 @@ export class CollisionManager {
             if (town && bullet.alive) town.sweepProjectile(bullet, vulnerable);
             // 2面の Orb。町と同じく、自機・母艦との当たりより先に見る（Orb は盾になる）
             if (bullet.alive) sweepProjectileAgainstOrbs(game, bullet);
+            // 7面の電磁バリア。町・Orb と同じく、移動直後・自機/母艦との当たりより先に吸収する
+            // （バリアのすぐ裏にいる自機が、吸収される前のフレームでレーザー等に貫通被弾するのを防ぐ）
+            if (bullet.alive && game.barriers && game.barriers.length > 0) {
+                for (const barrier of game.barriers) {
+                    if (typeof barrier.absorbProjectile === 'function' && barrier.absorbProjectile(bullet)) {
+                        break;
+                    }
+                }
+            }
 
             if (bullet.alive) {
                 const playerVulnerable = game.player && game.player.alive
