@@ -19,6 +19,17 @@ import { lerpColor, luminance, withLuminance } from '../utils/color.js';
 import { drawMetalPanel, drawArmorPanel, drawPlatePanel, plateBreaksLeft, tileRng } from './panelBlocks.js';
 import { SHAPE_FULL, isRoundedRule, shapeCornerCuts, shapeTriangle } from '../utils/tileShape.js';
 
+/**
+ * 硬い岩（BLOCK_HARD）の被弾クラック色（被弾1回ごとに2本、最大4本）。
+ * 発光シアン／オレンジだと岩に不自然な明色が入るため、深い亀裂らしい暗色の影＋黒芯で描く。
+ */
+export const HARD_ROCK_CRACK_STYLES = [
+    { shadow: 'rgba(0, 0, 0, 0.32)', core: 'rgba(10, 8, 8, 0.78)', width: 1.0 },
+    { shadow: 'rgba(0, 0, 0, 0.36)', core: 'rgba(8, 6, 6, 0.84)',  width: 1.15 },
+    { shadow: 'rgba(0, 0, 0, 0.42)', core: 'rgba(6, 5, 5, 0.90)',  width: 1.35 },
+    { shadow: 'rgba(0, 0, 0, 0.48)', core: 'rgba(4, 3, 3, 0.95)',  width: 1.55 },
+];
+
 export const MapRender = {
     // ------------------------------------------
     // Tile Render Cache
@@ -405,26 +416,24 @@ export const MapRender = {
             ctx.stroke();
         }
 
-        // 6. ハードブロックのダメージクラック（被ダメージ1回につき2本追加・2020年代エネルギー亀裂表現）
+        // 6. ハードブロックのダメージクラック（被ダメージ1回につき2本追加・深い暗色の岩割れ目）
         if (block === BLOCK_HARD && this.blockHP[r][c] < HARD_BLOCK_HP) {
             const damageTaken = HARD_BLOCK_HP - this.blockHP[r][c];
-            const crackCount = Math.min(damageTaken * 2, 4);
-            const crackStyles = [
-                { glow: 'rgba(60, 220, 255, 0.45)', core: 'rgba(235, 250, 255, 0.65)', width: 1 },
-                { glow: 'rgba(60, 220, 255, 0.55)', core: 'rgba(240, 252, 255, 0.72)', width: 1 },
-                { glow: 'rgba(255, 175, 65, 0.60)', core: 'rgba(255, 245, 210, 0.80)', width: 1.4 },
-                { glow: 'rgba(255, 110, 50, 0.72)', core: 'rgba(255, 250, 225, 0.90)', width: 1.6 },
-            ];
+            const crackCount = Math.min(damageTaken * 2, HARD_ROCK_CRACK_STYLES.length);
             for (let ci = 0; ci < crackCount; ci++) {
                 const base = 100 + ci * 4;
                 const x1 = x + 1 + rng(base) * (S - 2), y1 = y + 1 + rng(base + 1) * (S - 2);
                 const x2 = x + 1 + rng(base + 2) * (S - 2), y2 = y + 1 + rng(base + 3) * (S - 2);
-                ctx.strokeStyle = crackStyles[ci].glow;
-                ctx.lineWidth = crackStyles[ci].width + 1.6;
-                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-                ctx.strokeStyle = crackStyles[ci].core;
-                ctx.lineWidth = crackStyles[ci].width;
-                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+                // 中点をわずかにずらして直線ではなく自然な岩のひび割れにする
+                const mx = (x1 + x2) * 0.5 + (rng(base + 40) - 0.5) * 4;
+                const my = (y1 + y2) * 0.5 + (rng(base + 41) - 0.5) * 4;
+                const st = HARD_ROCK_CRACK_STYLES[ci];
+                ctx.strokeStyle = st.shadow;
+                ctx.lineWidth = st.width + 1.4;
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(mx, my); ctx.lineTo(x2, y2); ctx.stroke();
+                ctx.strokeStyle = st.core;
+                ctx.lineWidth = st.width;
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(mx, my); ctx.lineTo(x2, y2); ctx.stroke();
             }
         }
 
