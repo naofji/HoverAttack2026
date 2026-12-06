@@ -400,18 +400,16 @@ export class EnemyBase {
 
             if (this.cruiseMissileTimer <= CRUISE_MISSILE_WARNING_TIME) {
                 // When warning starts
-                if (!this.cruiseWarning) {
+                const justStarted = !this.cruiseWarning;
+                if (justStarted) {
                     this.cruiseWarning = true;
                 }
 
-                // If we don't have a path yet, try to find one, but throttle the attempts to avoid lag
-                if (!this.preLaunchPath) {
-                    // Only try every 30 frames (twice a second) to avoid freezing the game
-                    if (this.cruiseMissileTimer % 30 === 0) {
-                        const target = this._findCruiseTarget();
-                        if (target) {
-                            this.preLaunchPath = this._findPathToTarget(target);
-                        }
+                // 警告開始フレームは即座に予測ルートを計算して予告線を出し、失敗時だけ 30 フレームごとに再試行する
+                if (!this.preLaunchPath && (justStarted || this.cruiseMissileTimer % 30 === 0)) {
+                    const target = this._findCruiseTarget();
+                    if (target) {
+                        this.preLaunchPath = this._findPathToTarget(target);
                     }
                 }
             }

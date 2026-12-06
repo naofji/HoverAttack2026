@@ -8,54 +8,109 @@
 
 import {
     HUD_TOP_HEIGHT,
+    CRUISE_MISSILE_WARNING_TIME,
 } from '../../utils/Constants.js';
 
 export const HudAlerts = {
     /**
-     * 巡航ミサイルの発射予告（画面の下 3/4 に点滅する赤い札）。
+     * 巡航ミサイルの発射予告（画面の下 3/4 に大きく点滅するハザード警告バナー＋カウントダウンバー）。
      * もとは draw() の中に直に書いてあった（2026-11-25 に他の警報と同じ置き場へ）。
      */
     _drawCruiseMissileWarning(ctx, w) {
-        if (this.game.base && this.game.base.cruiseWarning) {
-            const timerSec = Math.ceil(this.game.base.cruiseMissileTimer / 60);
-            if (Math.floor(Date.now() / 200) % 2 === 0) { // Blink quickly
-                const centerX = w / 2;
-                const centerY = this.game.canvas.height * 0.75;
-                
-                ctx.save();
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                
-                // 2020年代タクティカル警告バナー（カットコーナー＋クリムゾングラデ）
-                const bx = centerX - 300, by = centerY - 25, bw = 600, bh = 50, cut = 10;
-                if (typeof ctx.createLinearGradient === 'function') {
-                    const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
-                    grad.addColorStop(0, 'rgba(60, 8, 18, 0.88)');
-                    grad.addColorStop(1, 'rgba(24, 4, 10, 0.92)');
-                    ctx.fillStyle = grad;
-                } else {
-                    ctx.fillStyle = 'rgba(42, 6, 14, 0.9)';
-                }
-                ctx.beginPath();
-                ctx.moveTo(bx + cut, by); ctx.lineTo(bx + bw - cut, by);
-                ctx.lineTo(bx + bw, by + cut); ctx.lineTo(bx + bw, by + bh - cut);
-                ctx.lineTo(bx + bw - cut, by + bh); ctx.lineTo(bx + cut, by + bh);
-                ctx.lineTo(bx, by + bh - cut); ctx.lineTo(bx, by + cut);
-                ctx.closePath();
-                ctx.fill();
+        if (!this.game.base || !this.game.base.cruiseWarning) return;
 
-                ctx.shadowColor = '#FF2A50';
-                ctx.shadowBlur = 14;
-                ctx.strokeStyle = '#FF3858';
-                ctx.lineWidth = 2;
-                ctx.stroke();
+        const timer = Math.max(0, this.game.base.cruiseMissileTimer || 0);
+        const timerSec = Math.ceil(timer / 60);
+        const frac = Math.max(0, Math.min(1, timer / CRUISE_MISSILE_WARNING_TIME));
+        const now = Date.now();
+        const flashOn = Math.floor(now / 150) % 2 === 0;
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.02);
 
-                ctx.fillStyle = '#FFE4E8';
-                ctx.font = 'bold 21px "Orbitron", "JetBrains Mono", monospace';
-                ctx.fillText(`⚠️ WARNING: CRUISE MISSILE LAUNCH IN T-${timerSec}... ⚠️`, centerX, centerY);
-                ctx.restore();
-            }
+        const centerX = w / 2;
+        const centerY = this.game.canvas.height * 0.75;
+        const bw = 640;
+        const bh = 64;
+        const bx = centerX - bw / 2;
+        const by = centerY - bh / 2;
+        const cut = 12;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const traceBanner = () => {
+            ctx.beginPath();
+            ctx.moveTo(bx + cut, by);
+            ctx.lineTo(bx + bw - cut, by);
+            ctx.lineTo(bx + bw, by + cut);
+            ctx.lineTo(bx + bw, by + bh - cut);
+            ctx.lineTo(bx + bw - cut, by + bh);
+            ctx.lineTo(bx + cut, by + bh);
+            ctx.lineTo(bx, by + bh - cut);
+            ctx.lineTo(bx, by + cut);
+            ctx.closePath();
+        };
+
+        // 1) 外側の赤い警戒グロー枠
+        ctx.fillStyle = `rgba(255, 24, 52, ${(0.12 + pulse * 0.16).toFixed(3)})`;
+        ctx.fillRect(bx - 6, by - 4, bw + 12, bh + 8);
+
+        // 2) タクティカル・クリムゾン警告バナー本体
+        if (typeof ctx.createLinearGradient === 'function') {
+            const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+            grad.addColorStop(0, flashOn ? 'rgba(92, 10, 24, 0.94)' : 'rgba(54, 6, 16, 0.90)');
+            grad.addColorStop(0.5, 'rgba(34, 4, 12, 0.94)');
+            grad.addColorStop(1, flashOn ? 'rgba(84, 8, 20, 0.94)' : 'rgba(42, 5, 13, 0.90)');
+            ctx.fillStyle = grad;
+        } else {
+            ctx.fillStyle = 'rgba(58, 6, 16, 0.92)';
         }
+        traceBanner();
+        ctx.fill();
+
+        // 3) 上下端をスクロールする斜めハザードストライプ
+        const stripeH = 6;
+        const stripePeriod = 22;
+        const stripeOffset = (now * 0.06) % stripePeriod;
+        ctx.fillStyle = flashOn ? 'rgba(255, 62, 82, 0.85)' : 'rgba(255, 168, 42, 0.65)';
+        for (let sx = bx + cut - stripePeriod + stripeOffset; sx < bx + bw - cut; sx += stripePeriod) {
+            const x0 = Math.max(bx + cut, sx);
+            const x1 = Math.min(bx + bw - cut, sx + 10);
+            if (x1 <= x0) continue;
+            ctx.fillRect(x0, by + 2, x1 - x0, stripeH);
+            ctx.fillRect(x0, by + bh - stripeH - 2, x1 - x0, stripeH);
+        }
+
+        // 4) 発光ボーダー＆四隅の強調コーナーブラケット
+        ctx.shadowColor = '#FF1E42';
+        ctx.shadowBlur = flashOn ? 18 : 8;
+        ctx.strokeStyle = flashOn ? '#FF4864' : '#CC1E38';
+        ctx.lineWidth = flashOn ? 2.5 : 1.8;
+        traceBanner();
+        ctx.stroke();
+
+        // 5) 警告テキスト（常に読めるコントラストを保ちつつ激しく明滅）
+        ctx.fillStyle = flashOn ? '#FFFFFF' : '#FF8A9A';
+        ctx.font = 'bold 21px "Orbitron", "JetBrains Mono", monospace';
+        ctx.fillText(`⚠️ WARNING: CRUISE MISSILE LAUNCH IN T-${timerSec}... ⚠️`, centerX, centerY - 5);
+
+        // 6) 発射カウントダウン・プログレスバー
+        ctx.shadowBlur = 0;
+        const barW = bw - 64;
+        const barH = 5;
+        const barX = centerX - barW / 2;
+        const barY = by + bh - 17;
+        ctx.fillStyle = 'rgba(255, 36, 62, 0.22)';
+        ctx.fillRect(barX, barY, barW, barH);
+        const fillW = barW * frac;
+        if (fillW > 0) {
+            ctx.fillStyle = flashOn ? '#FF3858' : '#FF8833';
+            ctx.fillRect(barX, barY, fillW, barH);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(barX + Math.max(0, fillW - 3), barY - 1, 3, barH + 2);
+        }
+
+        ctx.restore();
     },
 
     _drawBaseEmergencyAlert(ctx, w) {

@@ -14,6 +14,7 @@
 import {
     ENEMY_BASE_DRAW_OVERHANG,
     BASE_ORBIT_SHIELD_DEPLOY, BASE_ORBIT_SHIELD_GUARD_HALF, BASE_ORBIT_SHIELD_HEIGHT,
+    CRUISE_MISSILE_WARNING_TIME,
 } from '../../utils/Constants.js';
 import { panelOffsetX, panelDepth, isGuardAngle } from '../../utils/orbitShield.js';
 import { lerpColor, withAlpha } from '../../utils/color.js';
@@ -43,7 +44,6 @@ const ORBIT_PANEL = {
 export const BaseDraw = {
     draw(ctx) {
         if (!this.alive) return;
-        this._drawWarningPath(ctx);
         this._drawEmergencyPulse(ctx);
 
         const drawX = Math.round(this.x);
@@ -81,18 +81,140 @@ export const BaseDraw = {
         ctx.restore();
     },
 
-    /** Draw the pre-launch cruise-missile warning path. */
-    _drawWarningPath(ctx) {
-        if (!this.cruiseWarning || !this.preLaunchPath) return;
+    /**
+     * 巡航ミサイル発射前の予告ルート描画（main.js の _drawWorld から基地の画面外カリングとは独立に呼ぶ）。
+     * 基地が画面外にあっても、発光コリドー＋流れる赤点線＋進行方向シェブロン＋標的ロックオン照準で
+     * 襲来ルートと狙われている位置を強烈に予告する。
+     */
+    drawWarningPath(ctx) {
+        if (!this.alive || !this.cruiseWarning || !this.preLaunchPath || this.preLaunchPath.length === 0) return;
+
+        const now = Date.now();
+        const progress = 1 - Math.max(0, Math.min(1, (this.cruiseMissileTimer || 0) / CRUISE_MISSILE_WARNING_TIME));
+        const pulse = 0.5 + 0.5 * Math.sin(now * (0.012 + progress * 0.014));
+        const flow = now * 0.095;
+        const pts = [{ x: this.x + this.width / 2, y: this.y + this.height / 2 }, ...this.preLaunchPath];
+
+        const traceRoute = () => {
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        };
+
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 0, 0, 1.0)';
-        ctx.setLineDash([10, 5]);
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(this.x + this.width / 2, this.y + this.height / 2);
-        for (const pt of this.preLaunchPath) ctx.lineTo(pt.x, pt.y);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 1) 加算合成のワイド・クリムゾン発光コリドー（暗い洞窟・要塞でも一目でルートが浮かぶ）
+        const prevComp = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = `rgba(255, 24, 52, ${(0.20 + pulse * 0.24).toFixed(3)})`;
+        ctx.lineWidth = 10 + pulse * 4;
+        traceRoute();
         ctx.stroke();
+
+        // 2) 基地→標的へ高速に流れる赤い点線（メイン警告線）
+        ctx.globalCompositeOperation = prevComp;
+        if (typeof ctx.setLineDash === 'function') {
+            ctx.setLineDash([14, 8]);
+            ctx.lineDashOffset = -flow;
+        }
+        ctx.strokeStyle = `rgba(255, 36, 62, ${(0.84 + pulse * 0.16).toFixed(3)})`;
+        ctx.lineWidth = 3.5;
+        traceRoute();
+        ctx.stroke();
+
+        // 3) 内側の高輝度ピンクホワイト芯線（走査線のキレを出す）
+        ctx.strokeStyle = `rgba(255, 224, 232, ${(0.62 + pulse * 0.36).toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        traceRoute();
+        ctx.stroke();
+
+        if (typeof ctx.setLineDash === 'function') {
+            ctx.setLineDash([]);
+            ctx.lineDashOffset = 0;
+        }
+
+        // 4) ルート上を流れる進行方向シェブロン（どちらから来るか即座に分かる）
+        const chevronStep = 96;
+        const chevronPhase = flow % chevronStep;
+        let accum = 0;
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < pts.length - 1; i++) {
+            const ax = pts[i].x, ay = pts[i].y;
+            const bx = pts[i + 1].x, by = pts[i + 1].y;
+            const segLen = Math.hypot(bx - ax, by - ay);
+            if (segLen < 1) continue;
+            const ux = (bx - ax) / segLen;
+            const uy = (by - ay) / segLen;
+            const nx = -uy;
+            const ny = ux;
+            const startOffset = ((chevronPhase - (accum % chevronStep)) + chevronStep) % chevronStep;
+            for (let d = startOffset; d < segLen; d += chevronStep) {
+                const cx = ax + ux * d;
+                const cy = ay + uy * d;
+                const tipX = cx + ux * 6;
+                const tipY = cy + uy * 6;
+                const backX = cx - ux * 5;
+                const backY = cy - uy * 5;
+                ctx.beginPath();
+                ctx.moveTo(backX + nx * 6, backY + ny * 6);
+                ctx.lineTo(tipX, tipY);
+                ctx.lineTo(backX - nx * 6, backY - ny * 6);
+                ctx.strokeStyle = `rgba(255, 72, 92, ${(0.55 + pulse * 0.4).toFixed(3)})`;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.strokeStyle = 'rgba(255, 240, 244, 0.9)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            }
+            accum += segLen;
+        }
+
+        // 5) 標的位置のロックオン照準リング＆回転コーナーブラケット（発射に向けて収束）
+        const end = pts[pts.length - 1];
+        const ringR = 34 - progress * 15 + pulse * 3;
+        ctx.strokeStyle = `rgba(255, 42, 68, ${(0.72 + pulse * 0.28).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(end.x, end.y, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 回転する4方位ロックオン弧
+        const rot = now * 0.0028;
+        ctx.strokeStyle = 'rgba(255, 215, 224, 0.92)';
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 4; k++) {
+            const a0 = rot + k * (Math.PI / 2) - 0.26;
+            const a1 = rot + k * (Math.PI / 2) + 0.26;
+            ctx.beginPath();
+            ctx.arc(end.x, end.y, ringR + 6, a0, a1);
+            ctx.stroke();
+        }
+
+        // 標的中心の短い十字目盛り
+        ctx.strokeStyle = 'rgba(255, 90, 110, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(end.x - 12, end.y); ctx.lineTo(end.x - 5, end.y);
+        ctx.moveTo(end.x + 5, end.y);  ctx.lineTo(end.x + 12, end.y);
+        ctx.moveTo(end.x, end.y - 12); ctx.lineTo(end.x, end.y - 5);
+        ctx.moveTo(end.x, end.y + 5);  ctx.lineTo(end.x, end.y + 12);
+        ctx.stroke();
+
+        // 発射元（基地中心）のパルスリング
+        ctx.strokeStyle = `rgba(255, 50, 72, ${(0.45 + pulse * 0.45).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, 18 + pulse * 14, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.restore();
+    },
+
+    /** 互換エイリアス */
+    _drawWarningPath(ctx) {
+        this.drawWarningPath(ctx);
     },
 
     /** Draw the base frame and structural pillars (2026 Orbital Reactor Core Fortress). */

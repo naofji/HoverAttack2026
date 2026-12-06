@@ -156,7 +156,11 @@ export class PostFX {
 
         const wantOd = !!(p && p.alive && p.overdriveActive);
         const lowHp = (p && p.alive && p.hp <= 30) ? (0.10 + 0.08 * Math.abs(Math.sin(t * 5.2))) : 0;
-        const dangerAlpha = Math.min(0.42, this._damageFlash * 0.38 + lowHp);
+        // 巡航ミサイルの発射予告中は画面外周を赤く脈打たせて緊迫感を演出する
+        const cruiseWarn = (game.base && game.base.alive && game.base.cruiseWarning)
+            ? (0.14 + 0.14 * Math.abs(Math.sin(t * 9.5)))
+            : 0;
+        const dangerAlpha = Math.min(0.46, this._damageFlash * 0.38 + lowHp + cruiseWarn);
         if (!wantOd && dangerAlpha <= 0.01) return;
 
         const grads = this._ensureEdgeGradients(ctx, w, h);

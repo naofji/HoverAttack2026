@@ -905,8 +905,9 @@ export const Game = {
         }
 
         for (const bullet of this.enemyBullets) {
-            // 長尺ビーム（レーザー・反射ビーム）は始点が画面外でも線分が画面を横切るのでカリングしない
-            if (bullet.isBaseLaser || bullet.isReflectBeam
+            // 長尺ビーム（レーザー・反射ビーム）や経路表示を持つ巡航ミサイルは、
+            // 本体が画面外でも線分・軌道が画面を横切るのでカリングしない
+            if (bullet.isBaseLaser || bullet.isReflectBeam || bullet.isCruiseMissile
                 || isInView(bullet, this.camera, this.canvas, VIEW_CULL_MARGIN)) {
                 bullet.draw(ctx);
             }
@@ -935,6 +936,12 @@ export const Game = {
         // パーティクルの後に描くのは、水中の爆発や破片にも水の色をかぶせたいから
         // （設計書は「パーティクルの前」と書いたが、こちらのほうが読める）
         this.env.drawOverWorld(ctx, camX, camY);
+
+        // 巡航ミサイルの発射予告ルート。基地本体が画面外でカリングされていてもルートは
+        // 自機・母艦側へ伸びてくるため、敵ループとは独立して前景・水の上へ重ねて描く
+        if (this.base && this.base.alive && typeof this.base.drawWarningPath === 'function') {
+            this.base.drawWarningPath(ctx);
+        }
 
         // HoverAttack2026: 発光体のリアルタイム加算ブルーム（地形・機体・水の上、HPバーの下）
         if (this.lighting) this.lighting.drawBloom(ctx, this);

@@ -196,6 +196,27 @@ export const MiniMap = {
             if (tower.alive) drawDot(tower.x + tower.width / 2, tower.y + tower.height / 2, MINIMAP_ITEM_COLOR, 4);
         }
 
+        // 巡航ミサイルの発射予告中: 基地から標的までの予測ルートをミニマップ上にも赤点線で重ねる
+        if (game.base && game.base.alive && game.base.cruiseWarning
+            && game.base.preLaunchPath && game.base.preLaunchPath.length > 0
+            && typeof ctx.beginPath === 'function') {
+            const flash = Math.floor(Date.now() / 160) % 2 === 0;
+            ctx.save();
+            ctx.strokeStyle = flash ? '#FF3048' : '#FF9AA8';
+            ctx.lineWidth = 1.5;
+            if (typeof ctx.setLineDash === 'function') ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(
+                mmX + ((game.base.x + game.base.width / 2) / TILE_SIZE) * viewScale,
+                mmY + ((game.base.y + game.base.height / 2) / TILE_SIZE) * viewScale
+            );
+            for (const pt of game.base.preLaunchPath) {
+                ctx.lineTo(mmX + (pt.x / TILE_SIZE) * viewScale, mmY + (pt.y / TILE_SIZE) * viewScale);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
         // Enemies (Red squares)
         for (const enemy of game.enemies) {
             if (enemy.alive) drawDot(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, '#FF3333', 3);

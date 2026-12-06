@@ -23,7 +23,7 @@ function stubEnemy(name, x, y) {
 }
 
 /** _drawWorld() が触るものだけを埋めた最小の game。描画以外はすべて空 */
-function makeWorld({ enemies = [], landmines = [], barriers = [] } = {}) {
+function makeWorld({ enemies = [], landmines = [], barriers = [], enemyBullets = [], base = null } = {}) {
     const noop = () => {};
     return {
         gameState: 'playing',
@@ -36,6 +36,7 @@ function makeWorld({ enemies = [], landmines = [], barriers = [] } = {}) {
         env: { update: noop, drawBehindTerrain: noop, drawOverWorld: noop, drawOverlay: noop },
         carrier: null,
         player: null,
+        base,
         flag: null,
         grenadeTrajectory: null,
         enemies,
@@ -43,7 +44,7 @@ function makeWorld({ enemies = [], landmines = [], barriers = [] } = {}) {
         barriers,
         electricFloors: [], storageTowers: [],
         projectiles: [], particles: [], pickups: [],
-        enemyBullets: [], smokeScreens: [],
+        enemyBullets, smokeScreens: [],
         _applyRenderInterpolation: noop,
         _restoreRenderInterpolation: noop,
         _drawHpBarIfDamaged: noop,
@@ -171,4 +172,55 @@ test('画面外のバリアはユニットのダメージバーも描かない',
     Game._drawWorld.call(world, makeFakeCtx());
 
     assert.deepEqual(passed, []);
+});
+
+test('敵基地が画面外にあっても、巡航ミサイルの発射予告ルート（drawWarningPath）は必ず描かれる', () => {
+    let warningDrawn = 0;
+    const farBase = {
+        ...stubEnemy('base', 4200, 2200),
+        isBase: true,
+        cruiseWarning: true,
+        preLaunchPath: [{ x: 3000, y: 1500 }, { x: 1500, y: 880 }],
+        drawWarningPath() { warningDrawn++; },
+    };
+    const world = makeWorld({ enemies: [farBase], base: farBase });
+
+    Game._drawWorld.call(world, makeFakeCtx());
+
+    assert.equal(farBase.drawCount, 0, '画面外の基地本体はカリングされたままであること');
+    assert.equal(warningDrawn, 1, '基地が画面外でも巡航ミサイル予告ルートは描画されること');
+});
+
+test('巡航ミサイル本体が画面外にあっても、軌道表示のためカリングしない', () => {
+    const farMissile = {
+        x: 4200, y: 2200, width: 24, height: 16, alive: true, isCruiseMissile: true,
+        drawCount: 0,
+        draw() { this.drawCount++; },
+    };
+    const world = makeWorld({ enemyBullets: [farMissile] });
+
+    Game._drawWorld.call(world, makeFakeCtx());
+
+    assert.equal(farMissile.drawCount, 1, '画面外の巡航ミサイルがカリングされて軌道が消えている');
+});
+
+test('BaseDraw.drawWarningPath は予告中に点線ルート・ロックオンリングを描き、予告外では描かない', async () => {
+    const { BaseDraw } = await import('../src/js/entities/base/draw.js');
+    const base = {
+        x: 4000, y: 2000, width: 24, height: 32, alive: true,
+        cruiseWarning: true,
+        cruiseMissileTimer: 120,
+        preLaunchPath: [{ x: 2600, y: 1400 }, { x: 1500, y: 880 }],
+    };
+
+    const ctxOn = makeFakeCtx();
+    BaseDraw.drawWarningPath.call(base, ctxOn);
+    assert.ok(ctxOn.calls.some((c) => c.name === 'setLineDash' && c.args[0].length > 0), '点線スタイルが設定されていない');
+    assert.ok(ctxOn.calls.filter((c) => c.name === 'stroke').length >= 4, 'ルート線・シェブロン・照準リングが描かれていない');
+    assert.ok(ctxOn.calls.some((c) => c.name === 'arc'), '標的ロックオンリングが描かれていない');
+
+    base.cruiseWarning = false;
+    const ctxOff = makeFakeCtx();
+    BaseDraw.drawWarningPath.call(base, ctxOff);
+    assert.equal(ctxOff.calls.length, 0, '予告外なのに描画されている');
 });
