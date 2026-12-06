@@ -135,22 +135,26 @@ export const BaseDraw = {
         ctx.fillRect(coreX - 20, 0, 40, coreY - 25);
         ctx.fillRect(coreX - 20, coreY + 25, 40, this.height - (coreY + 25));
 
-        // 支柱中央のエネルギー導管（コア色で脈動）
+        // 支柱中央のエネルギー導管（支柱の実範囲 -9..0 / 32..41 に合わせて描画し、コア色で脈動）
+        const topPillarY = Math.min(0, coreY - 25);
+        const topPillarH = Math.abs(coreY - 25);
+        const botPillarY = Math.min(this.height, coreY + 25);
+        const botPillarH = Math.abs(this.height - (coreY + 25));
         ctx.fillStyle = '#0D1522';
-        ctx.fillRect(coreX - 4, 2, 8, Math.max(0, coreY - 30));
-        ctx.fillRect(coreX - 4, coreY + 28, 8, Math.max(0, this.height - (coreY + 30)));
+        ctx.fillRect(coreX - 4, topPillarY, 8, topPillarH);
+        ctx.fillRect(coreX - 4, botPillarY, 8, botPillarH);
         ctx.fillStyle = withAlpha(coreColor, 0.45 + 0.45 * pulse);
-        ctx.fillRect(coreX - 1.5, 2, 3, Math.max(0, coreY - 30));
-        ctx.fillRect(coreX - 1.5, coreY + 28, 3, Math.max(0, this.height - (coreY + 30)));
+        ctx.fillRect(coreX - 1.5, topPillarY, 3, topPillarH);
+        ctx.fillRect(coreX - 1.5, botPillarY, 3, botPillarH);
 
-        // 斜め補強トラス（上下クランプ付け根）
-        ctx.strokeStyle = 'rgba(160, 200, 240, 0.35)';
+        // 斜め補強トラス（上下クランプの張り出し端から支柱付け根へ内側向きに繋ぐ。上下端の外へはみ出さない）
+        ctx.strokeStyle = 'rgba(160, 200, 240, 0.40)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(coreX - 24, coreY - 28); ctx.lineTo(coreX - 16, coreY - 40);
-        ctx.moveTo(coreX + 24, coreY - 28); ctx.lineTo(coreX + 16, coreY - 40);
-        ctx.moveTo(coreX - 24, coreY + 28); ctx.lineTo(coreX - 16, coreY + 40);
-        ctx.moveTo(coreX + 24, coreY + 28); ctx.lineTo(coreX + 16, coreY + 40);
+        ctx.moveTo(coreX - 24, coreY - 22); ctx.lineTo(coreX - 18, 0);
+        ctx.moveTo(coreX + 24, coreY - 22); ctx.lineTo(coreX + 18, 0);
+        ctx.moveTo(coreX - 24, coreY + 22); ctx.lineTo(coreX - 18, this.height);
+        ctx.moveTo(coreX + 24, coreY + 22); ctx.lineTo(coreX + 18, this.height);
         ctx.stroke();
 
         // Horizontal clamps（面取りメタリッククランプ＋エッジ発光。下端は coreY + 28 = 床面ちょうど）

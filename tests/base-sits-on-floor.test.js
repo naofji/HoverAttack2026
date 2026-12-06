@@ -68,3 +68,21 @@ test('羽根はコアの高さを中心に回る（床に余裕ができたの�
   assert.equal(base._orbitCenterY(), ENEMY_BASE_HEIGHT / 2,
     'コアの高さから外れている');
 });
+
+test('構造物の補強線（moveTo/lineTo）も上下クランプの範囲内に収まり、空中や床へ突き出さない', () => {
+  const base = Object.create(EnemyBase.prototype);
+  base.width = ENEMY_BASE_WIDTH;
+  base.height = ENEMY_BASE_HEIGHT;
+  const ctx = makeFakeCtx();
+  base._drawStructure(ctx);
+
+  const { top, bottom } = structureExtent();
+  const pathYs = ctx.calls
+    .filter((c) => c.name === 'moveTo' || c.name === 'lineTo')
+    .map((c) => c.args[1]);
+  assert.ok(pathYs.length >= 4, '補強トラス線が描かれていない');
+  for (const y of pathYs) {
+    assert.ok(y >= top && y <= bottom,
+      `構造物の線 y=${y} が構造範囲 [${top}, ${bottom}] から外側へはみ出している`);
+  }
+});
