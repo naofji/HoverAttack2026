@@ -328,6 +328,10 @@ export class EnemyTurret {
 
             const bullet = new EnemyBullet(this.game, muzzleX, muzzleY, finalAngle);
             this.game.enemyBullets.push(bullet);
+            // 機関砲タレットの連射でも砲塔から薬莢を排出する（反射ビーム砲は除外）
+            if (typeof this.game.spawnCasing === 'function') {
+                this.game.spawnCasing(cx, cy, Math.cos(finalAngle) >= 0);
+            }
         }
 
         this.recoil = 4; // Visual recoil kickback（gun 型の見た目を変えないため、元どおり末尾で立てる）

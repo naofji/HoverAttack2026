@@ -152,10 +152,16 @@ export const AttackerCombat = {
         // 基地へ近づく役は素のミサイルにしか無い（EnemyBullet は地形を掘らない）
         if (this.weapon === 'mg') {
             angle += this.mgAimError + (Math.random() - 0.5) * ATTACKER_MG_SPREAD;
-            const mx = this.x + this.width / 2 + Math.cos(angle) * 10;
-            const my = this.y + this.height / 2 + Math.sin(angle) * 6;
+            const cx = this.x + this.width / 2;
+            const cy = this.y + this.height / 2;
+            const mx = cx + Math.cos(angle) * 10;
+            const my = cy + Math.sin(angle) * 6;
             // 音は EnemyBullet 自身が鳴らす（Bullet の sound: 'enemyMg'）
             this.game.enemyBullets.push(new EnemyBullet(this.game, mx, my, angle));
+            // 自機マシンガンと同じく機関部から背中側斜め上へ薬莢を排出する
+            if (typeof this.game.spawnCasing === 'function') {
+                this.game.spawnCasing(cx, cy - 2, Math.cos(angle) >= 0);
+            }
             return;
         }
 

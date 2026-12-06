@@ -366,8 +366,13 @@ export class EnemyDrone {
         } else {
             // Shoot bullet - slight per-shot spread within the burst
             const spread = (Math.random() - 0.5) * 0.1;
-            const bullet = new EnemyBullet(this.game, cx, cy, this.targetAngle + spread);
+            const shotAngle = this.targetAngle + spread;
+            const bullet = new EnemyBullet(this.game, cx, cy, shotAngle);
             this.game.enemyBullets.push(bullet);
+            // ドローンの機関銃射撃でも胴体から薬莢を排出する（グレネード投下時は出さない）
+            if (typeof this.game.spawnCasing === 'function') {
+                this.game.spawnCasing(cx, cy, Math.cos(shotAngle) >= 0);
+            }
         }
     }
 
