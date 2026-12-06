@@ -31,7 +31,7 @@ const ITEM_GUIDE = [
     { type: 'missile',   color: '#FF5E6C', name: 'MISSILE SUPPLY KIT', desc: 'FULLY RESTORES YOUR MISSILE AMMO UPON PICKUP.' },
     { type: 'overdrive', color: '#FFD644', name: 'OVERDRIVE KIT',      desc: 'RARE DROP FROM HEAVY. GRANTS INFINITE AMMO, NO RELOAD, AND HALF DAMAGE TAKEN.' },
     { type: 'autoaim',   color: '#FF9E3D', name: 'AUTO-AIM UNIT',      desc: 'ENABLES AUTO-AIM FOR A LIMITED TIME. (DROPPED BY ARTILLERY)' },
-    { type: 'repair',    color: '#48F09B', name: 'CARRIER REPAIR KIT', desc: 'REPAIRS CARRIER HP WHEN DOCKED. GRANTS +1 LIFE IF FULL. (DROPPED BY RIVAL)' },
+    { type: 'repair',    color: '#48F09B', name: 'CARRIER REPAIR KIT', desc: 'REPAIRS CARRIER HP WHEN DOCKED. +1 CARRIER LIFE (MAX 5, THEN +1 ATTACKER). (RIVAL)' },
 ];
 
 /**

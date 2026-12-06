@@ -55,7 +55,9 @@ export function hudZones(w) {
 // ATTACKER と CARRIER を1本の表として組む。列を固定してあるので、ラベルの
 // 字数が違ってもバーの左端と幅が縦に揃う。kits に列を確保してあるので、
 // リペアキットが 0 個でも他の要素は動かない。
-export const UNIT_COLS = { label: 0, lives: 88, bar: 108, barW: 140, barH: 13, kits: 260 };
+// lives は右端揃え（1の位の位置）のX座標。2桁（10機以上）になっても左へ伸びて
+// HP バーと重ならず、ATTACKER と CARRIER の 1 の位が縦に揃う（bar - GAUGE_TIE = 100）。
+export const UNIT_COLS = { label: 0, lives: 100, bar: 108, barW: 140, barH: 13, kits: 260 };
 
 // --- 武装ゾーン ---
 //

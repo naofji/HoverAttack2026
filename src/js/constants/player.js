@@ -145,6 +145,8 @@ export const CARRIER_SPEED = 0.4;
 export const CARRIER_PUSH_SPEED_SCALE = 0.5;
 export const CARRIER_MAX_HP = 120;  // 敵ミサイル12発ぶん。80(8発)では事故死が多かった
 export const CARRIER_INITIAL_LIVES = 1;
+// リペアキット満タン修理で増やせるキャリア残機の上限。これに達していたら余剰分はアタッカー残機を 1UP する
+export const CARRIER_MAX_LIVES = 5;
 export const CARRIER_PROXIMITY_ALERT_RANGE = 80; // Distance in pixels to trigger yellow alert
 
 // 母艦の方向矢印はミニマップより上の面に描くので、不透明のままだと

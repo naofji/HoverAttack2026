@@ -75,10 +75,13 @@ export const HudUnits = {
         ctx.fillStyle = HUD_LABEL_INK;
         ctx.fillText(label, zoneX + UNIT_COLS.label, y);
         ctx.font = 'bold 18px "JetBrains Mono", monospace';
-        // 残機を拾った直後は数字を金色に点滅させる（lifeUpTimer を持つのは自機だけ）
+        // 残機が増えた直後は数字を金色に点滅させる（自機・母艦とも lifeUpTimer で管理）
         const lifeUp = unit && unit.lifeUpTimer > 0 && Math.floor(unit.lifeUpTimer / 6) % 2 === 0;
         ctx.fillStyle = lifeUp ? '#FFE066' : '#FFFFFF';
+        // 右端揃えで 1 の位を縦に揃える（2桁以上になっても左へ伸びてバーと重ならない）
+        ctx.textAlign = 'right';
         ctx.fillText(String(unit ? unit.lives : 0), zoneX + UNIT_COLS.lives, y);
+        ctx.textAlign = 'left';
         ctx.font = HUD_FONT;
 
         if (!unit || !unit.alive) return;

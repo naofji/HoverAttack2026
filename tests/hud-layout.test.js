@@ -373,3 +373,31 @@ test('AUTO AIM は3個ぶん、OVERDRIVE は2個ぶんの刻みが入る', () =>
   const ticks = rectsByFill(ctx, HUD_BUFF_TICK_COLOR);
   assert.equal(ticks.length, 3, `刻みは AUTO AIM 2本 + OVERDRIVE 1本 のはず: ${ticks.length}`);
 });
+
+// --- 機体残機の右端揃え（1の位揃え） ---
+
+test('ATTACKER と CARRIER の残機表示は右寄せで 1 の位の位置が揃う', () => {
+  const { ctx } = drawHud({
+    player: { ...makePlayer(), lives: 12 },
+    carrier: { hp: CARRIER_MAX_HP, lives: 5, alive: true },
+  });
+  const all = texts(ctx);
+  const attackerLabel = all.find((t) => t.text === 'ATTACKER');
+  const carrierLabel = all.find((t) => t.text === 'CARRIER');
+  const attackerLives = all.find((t) => t.text === '12' && t.y === attackerLabel.y);
+  const carrierLives = all.find((t) => t.text === '5' && t.y === carrierLabel.y);
+
+  assert.ok(attackerLives, 'ATTACKER の残機(12)が出ていない');
+  assert.ok(carrierLives, 'CARRIER の残機(5)が出ていない');
+  assert.equal(attackerLives.align, 'right', 'ATTACKER の残機が右寄せでない');
+  assert.equal(carrierLives.align, 'right', 'CARRIER の残機が右寄せでない');
+  assert.equal(attackerLives.x, carrierLives.x,
+    `1の位の位置が揃っていない (ATTACKER=${attackerLives.x}, CARRIER=${carrierLives.x})`);
+
+  // 2桁になっても左のラベルにも右の HP バーにも重ならない
+  const labelRight = attackerLabel.x + attackerLabel.text.length * attackerLabel.px * 0.6;
+  const livesLeft = attackerLives.x - attackerLives.text.length * attackerLives.px * 0.6;
+  const hpBars = rectsByFill(ctx, HUD_HP_DAMAGE_COLOR);
+  assert.ok(livesLeft > labelRight, `2桁残機(${livesLeft}) が ATTACKER ラベル(${labelRight}) に重なっている`);
+  assert.ok(attackerLives.x < hpBars[0].x, `残機右端(${attackerLives.x}) が HP バー(${hpBars[0].x}) に重なっている`);
+});

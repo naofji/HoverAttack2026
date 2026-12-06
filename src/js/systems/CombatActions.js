@@ -16,7 +16,7 @@ import { sweepProjectileAgainstOrbs } from './orbInteractions.js';
 import {
     GRENADE_SPEED_MIN, GRENADE_SPEED_MAX, GRENADE_SPEED_MAX_DIST,
     MISSILE_MAX_ON_SCREEN, PLAYER_MG_BURST_DELAY,
-    GRENADE_LIFETIME, TOWN_PROJECTILE_IMPACT,
+    GRENADE_LIFETIME, TOWN_PROJECTILE_IMPACT, CARRIER_MAX_LIVES,
 } from '../utils/Constants.js';
 import { Missile } from '../entities/Missile.js';
 import { Grenade } from '../entities/Grenade.js';
@@ -52,14 +52,24 @@ export const CombatActions = {
             player.y = carrier.y - player.height;
 
             // リペアキットを消費してキャリアを修理
+            // キャリアが満タンならキャリア残機を 1UP。すでに上限（CARRIER_MAX_LIVES = 5）に
+            // 達している場合は、余剰分をアタッカー（自機）の残機 1UP へ振り替える
+            let lifeUp = false;
             while (player.repairKits > 0) {
                 if (carrier.hp < carrier.maxHp) {
                     carrier.hp = Math.min(carrier.maxHp, carrier.hp + REPAIR_KIT_HEAL);
+                } else if (carrier.lives < CARRIER_MAX_LIVES) {
+                    if (typeof carrier.gainLife === 'function') carrier.gainLife();
+                    else carrier.lives++;
+                    lifeUp = true;
                 } else {
-                    carrier.lives++;
+                    if (typeof player.gainLife === 'function') player.gainLife();
+                    else player.lives++;
+                    lifeUp = true;
                 }
                 player.repairKits--;
             }
+            if (lifeUp) audioManager.playExtraLife();
         }
 
         // Undock — check head clearance before launching

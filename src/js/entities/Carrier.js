@@ -5,7 +5,7 @@
 import {
     TILE_SIZE,
     CARRIER_WIDTH, CARRIER_HEIGHT, CARRIER_SPEED, CARRIER_PUSH_SPEED_SCALE, PLAYER_MAX_SPEED,
-    CARRIER_MAX_HP, CARRIER_INITIAL_LIVES,
+    CARRIER_MAX_HP, CARRIER_INITIAL_LIVES, EXTRA_LIFE_FLASH_FRAMES,
     CARRIER_MAX_FALLING_SPEED,
     WATER_FALL_SPEED_SCALE,
     GRAVITY, FRICTION, SLOPE_CLIMB_MARGIN,
@@ -48,6 +48,7 @@ export class Carrier {
         this.platformRight = 48;
 
         this.damageTimer = 0;
+        this.lifeUpTimer = 0;   // 1UP 直後の「1UP」表示＆HUD点滅の残りフレーム
     }
 
     update() {
@@ -96,6 +97,9 @@ export class Carrier {
         // Damage alert timer
         if (this.damageTimer > 0) {
             this.damageTimer--;
+        }
+        if (this.lifeUpTimer > 0) {
+            this.lifeUpTimer--;
         }
 
         this._kickHoverSnowMist();
@@ -387,12 +391,19 @@ export class Carrier {
         }
     }
 
+    /** 残機を 1 増やす（満タン時のリペアキット消費が呼ぶ）。「1UP」の表示と HUD 点滅も始める */
+    gainLife() {
+        this.lives++;
+        this.lifeUpTimer = EXTRA_LIFE_FLASH_FRAMES;
+    }
+
     respawn() {
         this.x = (this.spawnX !== undefined) ? this.spawnX : (5 * 16);
         this.y = (this.spawnY !== undefined) ? this.spawnY : (5 * 16);
         this.vx = 0;
         this.vy = 0;
         this.hp = CARRIER_MAX_HP;
+        this.lifeUpTimer = 0;
         this.alive = true;
     }
 
@@ -410,6 +421,7 @@ export class Carrier {
         this._drawHull(ctx, x, drawY);
         this._drawEngines(ctx, x, drawY);
         this._drawDockingIndicator(ctx, x, drawY);
+        this._drawLifeUp(ctx, drawY);
     }
 
     _drawHull(ctx, x, drawY) {
@@ -595,6 +607,29 @@ export class Carrier {
             ctx.fillStyle = Math.floor(Date.now() / 300) % 2 === 0 ? '#00FF00' : '#005500';
             ctx.fillRect(x + 30, drawY + 2, 4, 2);
         }
+    }
+
+    /**
+     * キャリア 1UP 直後に機体の上へ出す「1UP」（Player._drawLifeUp と同じ演出）。
+     * ドッキング中の自機と同時に 1UP した場合（複数キットで上限5を跨いだとき）は、
+     * 自機側の「1UP」と文字が重ならないよう甲板寄りの高さへ少しずらして並べる。
+     */
+    _drawLifeUp(ctx, drawY) {
+        if (this.lifeUpTimer <= 0) return;
+        const t = 1 - this.lifeUpTimer / EXTRA_LIFE_FLASH_FRAMES;   // 0 → 1
+        const alpha = Math.min(1, (1 - t) / 0.4);                    // 最後の 40% で薄れる
+        const player = this.game.player;
+        const bothUp = !!(player && player.docked && player.lifeUpTimer > 0);
+        const baseY = bothUp ? drawY - 2 : this.y - 28;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '800 13px "Orbitron", "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = '#2EE6FF';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText('1UP', Math.round(this.x + this.width / 2), Math.round(baseY - t * 18));
+        ctx.restore();
     }
 }
 
